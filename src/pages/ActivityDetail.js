@@ -8,7 +8,7 @@ import { addAudit, AUDIT_ACTIONS } from "../services/auditService";
 import { addComment, listenComments, ROLE_COLOR } from "../services/commentService";
 import { uploadToDrive, deleteFromDrive, fileIcon, preAuthorize } from "../services/driveService";
 import { listenActivityFiles, addActivityFile, removeActivityFile } from "../services/activityFilesService";
-import { fetchEventParticipants, fetchParticipantMetrics } from "../utils/wikiImport";
+import { fetchEventParticipants, fetchParticipantMetrics, dashboardSlugFor, fetchDashboardEvent } from "../utils/wikiImport";
 import { getParticipants, addParticipant } from "../services/participantService";
 import logo from "../assets/logo.png";
 
@@ -318,6 +318,9 @@ function ChecklistPanel({ activity, canEdit }) {
   );
 }
 
+// Date in Tanzania time, e.g. "27 Nov 2026".
+const eatDate = (iso) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "Africa/Dar_es_Salaam" });
+
 function WikiMetricsPanel({ activity, canEdit, showToast }) {
   const [url,       setUrl]       = useState(activity.wikiEventUrl || "");
   const [fetching,  setFetching]  = useState(false);
@@ -330,17 +333,25 @@ function WikiMetricsPanel({ activity, canEdit, showToast }) {
     if (!url.trim()) { setError("Paste the Wikipedia event page URL first."); return; }
     setFetching(true); setError(""); setResult(null);
     try {
+      // 1. The event's Outreach Dashboard course — real participants, whole event period.
+      const slug = await dashboardSlugFor(url.trim()).catch(() => "");
+      if (slug) {
+        const d = await fetchDashboardEvent(slug);
+        setResult({ ...d, metrics: { totals: d.totals, perUser: {} } });
+        return;
+      }
+      // 2. Fallback: names linked on the event page, edits on the activity's date only.
       const evt = await fetchEventParticipants(url.trim());
       const origin = new URL(url.trim()).origin;
       const usernames = evt.participants.map(p => p.username);
       const metrics = usernames.length > 0
         ? await fetchParticipantMetrics(origin, usernames, activity.date, activity.date)
         : { perUser: {}, totals: { created: 0, edited: 0, bytesAdded: 0, newAccounts: 0 } };
-      setResult({ ...evt, origin, metrics });
+      setResult({ ...evt, source: "page", origin, metrics });
     } catch (err) {
       const msg = err.message || "";
       setError(msg.startsWith("CROSS_ORIGIN_BLOCKED")
-        ? "Wikipedia's Campaign Events API blocks direct browser access for this URL. Try the plain Event:… page URL instead of the EventDetails URL."
+        ? "Wikipedia's Campaign Events API blocks direct browser access for this URL. Paste the Event:… page link or the Outreach Dashboard link instead."
         : (msg || "Failed to fetch. Check the URL and your internet connection."));
     } finally {
       setFetching(false);
@@ -377,7 +388,7 @@ function WikiMetricsPanel({ activity, canEdit, showToast }) {
         await addParticipant({
           name: p.displayName || p.username, wikimediaUsername: p.username,
           email: "", phone: "", gender: "", region: "",
-          isNew: !!result.metrics.perUser[p.username]?.isNewAccount,
+          isNew: !!(p.isNewAccount ?? result.metrics.perUser[p.username]?.isNewAccount),
           programId: activity.programId || "", activityId: activity.id, notes: "",
         });
       }
@@ -393,7 +404,7 @@ function WikiMetricsPanel({ activity, canEdit, showToast }) {
     <div className="panel" style={{ marginBottom: 20 }}>
       <div className="panel-title">Fetch results from Wikipedia event</div>
       <div style={{ fontSize: 12, color: "#666", marginBottom: 12, lineHeight: 1.5 }}>
-        Paste the event page URL (e.g. <code>sw.wikipedia.org/wiki/Event:…</code>, or the more accurate <code>Maalum:EventDetails/…</code> URL) to pull participants and content metrics for {activity.date}.
+        Paste the event page link (<code>sw.wikipedia.org/wiki/Event:…</code>) or its Outreach Dashboard link. Results come from the event's Outreach Dashboard course: everyone who joined (organisers left out) and what they did during the whole event.
       </div>
       <div style={{ display: "flex", gap: 8, marginBottom: 10 }}>
         <input
@@ -410,18 +421,27 @@ function WikiMetricsPanel({ activity, canEdit, showToast }) {
 
       {result && (
         <div>
-          {result.wikitextFallback && (
-            <div style={{ background: "#fff8e8", border: "1px solid #f0c060", borderRadius: 6, padding: "6px 12px", fontSize: 12, color: "#92600a", marginBottom: 10 }}>
-              ⚠ Wikitext fallback — participant list may include organizers. Paste the <strong>Maalum:EventDetails/…</strong> URL for accurate data.
+          {result.source === "dashboard" ? (
+            <div className="alert alert-info" style={{ fontSize: 12 }}>
+              From the Outreach Dashboard: <a href={result.url} target="_blank" rel="noreferrer">{result.title}</a>
+              {result.start && result.end && <> · {eatDate(result.start)} – {eatDate(result.end)}</>}
+              {result.organisers.length > 0 && <> · organisers not counted: {result.organisers.join(", ")}</>}
+              {result.running && <div style={{ marginTop: 4 }}><strong>The event is still running</strong> — these numbers will grow. Fetch again after it ends before applying final counts.</div>}
+            </div>
+          ) : (
+            <div className="alert alert-warn" style={{ fontSize: 12 }}>
+              No Outreach Dashboard course with this event's name was found, so these numbers come from the names linked on the event page (often only the organisers) and edits on {activity.date} only. Paste the event's Outreach Dashboard link for accurate results.
             </div>
           )}
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(110px, 1fr))", gap: 10, marginBottom: 12 }}>
             {[
-              ["Participants",     result.participants.length,                          "#2d7a4f"],
-              ["New accounts",     result.metrics.totals.newAccounts,                    "#7c3aed"],
-              ["Articles created", result.metrics.totals.created,                        "#2563eb"],
-              ["Articles edited",  result.metrics.totals.edited,                         "#d97706"],
-              ["Bytes added",      result.metrics.totals.bytesAdded.toLocaleString(),    "#555"],
+              ["Participants",     result.participants.length,                       "#2d7a4f"],
+              ["New accounts",     result.metrics.totals.newAccounts,                 "#7c3aed"],
+              ["Articles created", result.metrics.totals.created,                     "#2563eb"],
+              ["Articles improved", result.metrics.totals.edited,                     "#d97706"],
+              result.source === "dashboard"
+                ? ["Characters added", result.metrics.totals.characters.toLocaleString(), "#555"]
+                : ["Bytes added",      result.metrics.totals.bytesAdded.toLocaleString(), "#555"],
             ].map(([label, val, color]) => (
               <div key={label} style={{ background: "#f9f9f7", border: "1px solid #e8e8e4", borderRadius: 8, padding: "8px 10px", textAlign: "center" }}>
                 <div style={{ fontSize: 17, fontWeight: 700, color }}>{val}</div>
@@ -438,7 +458,9 @@ function WikiMetricsPanel({ activity, canEdit, showToast }) {
             </button>
           </div>
           <div style={{ fontSize: 11, color: "#aaa", marginTop: 8 }}>
-            "New accounts" = registered within 30 days of {activity.date}. Metrics count article-namespace edits on {result.origin.replace("https://", "")} between {activity.date} 00:00 and 23:59 UTC.
+            {result.source === "dashboard"
+              ? "Counts are the dashboard's own totals for every wiki the event tracks. Articles improved = edited but not created. New accounts = participants whose account was made from 30 days before the event until its end."
+              : `"New accounts" = registered within 30 days of ${activity.date}. Metrics count article edits on ${result.origin.replace("https://", "")} on ${activity.date} only (UTC).`}
           </div>
         </div>
       )}

@@ -3,7 +3,9 @@
  * 1. Wikipedia Campaign Events REST API (accurate — requires EventDetails URL)
  * 2. Wikipedia Event page wikitext (fallback — may include organizers)
  * 3. Outreach Dashboard CSV exports
+ * 4. Outreach Dashboard course JSON (fetchDashboardEvent — the accurate source)
  */
+import { parseCourseSlug, courseUrl, findCourseForEvent } from "./eventContribs";
 
 // ── URL helpers ───────────────────────────────────────────────────────────────
 
@@ -350,4 +352,92 @@ export function parseODCSV(csvText) {
 
   if (results.length === 0) throw new Error("No participant rows found in CSV.");
   return results;
+}
+
+// ── Outreach Dashboard (accurate event results) ───────────────────────────────
+// Our events track contributions through a Programs & Events (Outreach)
+// Dashboard course. Its public JSON (CORS open) has the real participant list
+// (role 0 = participant; organisers have other roles), the event's start and
+// end, and the dashboard's own totals — the same figures the Foundation sees.
+// The Event:… page text only links the organisers, so it can't be used to count.
+
+const num = (v) => {
+  if (typeof v === "number") return v;
+  const n = Number(String(v ?? "").replace(/,/g, ""));
+  return Number.isFinite(n) ? n : 0;
+};
+
+// Dashboard course slug for a pasted link: a dashboard course link, or an
+// Event:… page (matched to the course with the same name as the event).
+export async function dashboardSlugFor(input, { fetchImpl = fetch } = {}) {
+  const raw = String(input || "").trim();
+  const direct = parseCourseSlug(raw);
+  if (direct) return direct;
+  let title = "";
+  try { title = parseWikiEventUrl(raw).title; } catch { return ""; }
+  if (!/^[^:]+:/.test(title) || /EventDetails\//i.test(title)) return "";
+  const name = title.replace(/^[^:]+:/, "").split("/").pop().trim();
+  return name ? findCourseForEvent(name, { fetchImpl }) : "";
+}
+
+const NEW_ACCOUNT_DAYS = 30;
+
+/**
+ * Event results from its dashboard course.
+ * Returns { source: "dashboard", slug, url, title, start, end, origin,
+ *           participants: [{ username, displayName, isNewAccount }], organisers: [username],
+ *           totals: { created, edited, editedAll, characters, references, uploads, newAccounts },
+ *           running } — `edited` = articles improved (edited but not created).
+ * New account = registered from 30 days before the event start until its end.
+ */
+export async function fetchDashboardEvent(slug, { fetchImpl = fetch, now = Date.now() } = {}) {
+  const get = async (path) => {
+    const res = await fetchImpl(`${courseUrl(slug)}/${path}`);
+    if (!res.ok) throw new Error(res.status === 404 ? "event not found on the Outreach Dashboard" : `Outreach Dashboard returned HTTP ${res.status}`);
+    return res.json();
+  };
+  const c = (await get("course.json")).course || {};
+  const users = (await get("users.json")).course?.users || [];
+
+  const startMs = c.start ? new Date(c.start).getTime() : NaN;
+  const endMs   = c.end ? new Date(c.end).getTime() : NaN;
+  const fromMs  = startMs - NEW_ACCOUNT_DAYS * 86400000;
+  const participants = [];
+  const organisers = [];
+  const seen = new Set();
+  for (const u of users) {
+    const username = String(u.username || "").trim();
+    if (!username || seen.has(username)) continue;
+    seen.add(username);
+    if (Number(u.role) !== 0) { organisers.push(username); continue; }
+    const regMs = u.registered_at ? new Date(u.registered_at).getTime() : NaN;
+    participants.push({
+      username, displayName: username,
+      isNewAccount: Number.isFinite(regMs) && Number.isFinite(startMs) && regMs >= fromMs && (!Number.isFinite(endMs) || regMs <= endMs),
+    });
+  }
+
+  const created   = num(c.created_count);
+  const editedAll = num(c.edited_count);
+  const home = c.home_wiki || {};
+  return {
+    source: "dashboard",
+    slug,
+    url: courseUrl(slug),
+    title: c.title || slug.split("/").pop().replace(/_/g, " "),
+    start: c.start || "",
+    end: c.end || "",
+    origin: home.language && home.project ? `https://${home.language}.${home.project}.org` : "https://sw.wikipedia.org",
+    participants,
+    organisers,
+    totals: {
+      created,
+      edited: Math.max(0, editedAll - created),
+      editedAll,
+      characters: num(c.character_sum),
+      uploads: num(c.upload_count),
+      newAccounts: participants.filter(p => p.isNewAccount).length,
+    },
+    running: Number.isFinite(endMs) && endMs > now,
+  };
 }

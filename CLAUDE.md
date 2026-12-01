@@ -343,6 +343,18 @@ index — services usually skip `orderBy` and sort client-side instead.
 - **Audit:** log create/update/delete/import/export with
   `addAudit(profile, AUDIT_ACTIONS.X, "<module>", { targetId, recordTitle, details })`.
 
+- **Event results** (Activity detail → "Fetch results from Wikipedia event";
+  Participants → import from a Wikipedia event): an `Event:…` page link (or a
+  dashboard link) is matched to the Outreach Dashboard course with the same
+  name (`dashboardSlugFor()` → `findCourseForEvent()`), and
+  `fetchDashboardEvent()` (utils/wikiImport.js) reads `course.json` +
+  `users.json`: participants = role 0 (organisers left out), the dashboard's
+  own totals for the whole event (created, improved = edited − created,
+  characters added), new accounts = registered from 30 days before the start
+  to the end; `running` warns while the event is still on. Only when no course
+  matches does it fall back to the names linked in the event page's text
+  (usually just organisers) and edits on the activity's date.
+
 ### Active contributors (pages/ActiveContributors.js, utils/wikiContribs.js)
 - A community member (`communityMembers`) is **active** in a month if they
   edited ≥ threshold **different** pages on the chosen project in that UTC

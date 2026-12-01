@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { listenParticipants, addParticipant, updateParticipant, deleteParticipant, batchAddParticipants } from "../services/participantService";
 import { addAudit, AUDIT_ACTIONS } from "../services/auditService";
-import { fetchEventParticipants, parseODCSV } from "../utils/wikiImport";
+import { fetchEventParticipants, parseODCSV, dashboardSlugFor, fetchDashboardEvent } from "../utils/wikiImport";
 import { listenSettings } from "../services/settingsService";
 import { certificateFooterHtml, certificateArtHtml, certificateIconRowHtml, CERT_FOOTER_CSS, CERT_ART_CSS } from "../utils/contributorPrint";
 import { certificateArt } from "../utils/certificateArt";
@@ -88,7 +88,11 @@ export default function Participants({ profile, grantId, firstGrantId = "" }) {
     if (!wepUrl.trim()) { alert("Paste the EventDetails or Event page URL."); return; }
     setWepLoading(true); setWepError(null); setWepPreview(null); setWepResult(null);
     try {
-      const result = await fetchEventParticipants(wepUrl);
+      // The event's Outreach Dashboard course has the real participant list (no organisers).
+      const slug = await dashboardSlugFor(wepUrl).catch(() => "");
+      const result = slug
+        ? { ...(await fetchDashboardEvent(slug)), wikitextFallback: false }
+        : await fetchEventParticipants(wepUrl);
       setWepResult(result);
       setWepPreview(result.participants);
     } catch (err) {
@@ -108,7 +112,7 @@ export default function Participants({ profile, grantId, firstGrantId = "" }) {
     const normalized = wepPreview.map(r => ({
       name:             r.displayName || r.name || r.username || "",
       wikimediaUsername:r.username    || r.wikimediaUsername  || "",
-      email: "", phone: "", gender: "", region: "", isNew: false, notes: "",
+      email: "", phone: "", gender: "", region: "", isNew: !!r.isNewAccount, notes: "",
     }));
     const existingEmails = visibleParticipants.map(p => (p.email || "").toLowerCase()).filter(Boolean);
     const added = await batchAddParticipants(normalized, existingEmails);
@@ -471,11 +475,13 @@ table.att tr:nth-child(even) td.c{background:#ededeb}
                 <div style={{ marginTop: 12 }}>
                   {wepResult && !wepResult.wikitextFallback ? (
                     <div style={{ background: "#e8f5ec", border: "1px solid #b7e0c8", borderRadius: 6, padding: "5px 10px", fontSize: 12, color: "#2d7a4f", marginBottom: 8 }}>
-                      ✓ Campaign Events API — actual registered participants
+                      {wepResult.source === "dashboard"
+                        ? <>✓ From the Outreach Dashboard course <a href={wepResult.url} target="_blank" rel="noreferrer">{wepResult.title}</a> — participants only{wepResult.organisers?.length ? ` (organisers left out: ${wepResult.organisers.join(", ")})` : ""}</>
+                        : "✓ Campaign Events API — actual registered participants"}
                     </div>
                   ) : (
                     <div style={{ background: "#fff8e8", border: "1px solid #f0c060", borderRadius: 6, padding: "5px 10px", fontSize: 12, color: "#92600a", marginBottom: 8 }}>
-                      ⚠ Wikitext fallback — may include organizers. Use the EventDetails URL for accurate data.
+                      ⚠ No Outreach Dashboard course with this event's name — these are the names linked on the event page (often only the organisers). Paste the event's Outreach Dashboard link for the real list.
                     </div>
                   )}
                   <div style={{ fontSize: 13, marginBottom: 8 }}><strong>{wepPreview.length}</strong> participants found. Click confirm to add new ones.</div>

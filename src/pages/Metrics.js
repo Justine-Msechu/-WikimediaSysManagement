@@ -28,6 +28,22 @@ const METRIC_ROWS = [
 
 const PROJECT_FIELDS = ["Wikipedia", "Wikimedia Commons", "Wikidata", "Wiktionary", "Wikisource"];
 
+const SOURCE_LABEL = {
+  registry:  "Participants list",
+  reports:   "Monthly reports",
+  rollup:    "Activity rollup",
+  od:        "Outreach Dashboard",
+  wikimedia: "Wikimedia API",
+  manual:    "Typed by hand",
+};
+
+// "from Participants list · 2 Dec" under a result.
+function SourceNote({ m }) {
+  if (!m?.source) return null;
+  const when = m.sourceAt ? new Date(`${m.sourceAt}T00:00:00`).toLocaleDateString("en-GB", { day: "numeric", month: "short" }) : "";
+  return <div style={{ fontSize: 10, color: "#999", marginTop: 3 }}>from {SOURCE_LABEL[m.source] || m.source}{when ? ` · ${when}` : ""}</div>;
+}
+
 export default function Metrics({ profile, grantId, currentGrant, firstGrantId = "", grants = [] }) {
   const [metrics,      setMetrics]      = useState(DEFAULT_METRICS);
   const [participants, setParticipants] = useState([]);
@@ -74,13 +90,23 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
     setSaved(true); setTimeout(() => setSaved(false), 1500);
   };
 
+  // Each result remembers where it came from (shown under the number), so the
+  // apply buttons below each fill only their own figures and never undo another's.
+  const stamp = (source) => ({ source, sourceAt: new Date().toISOString().slice(0, 10) });
+  const result = (key, value, source) => ({ target: 0, ...(metrics[key] || {}), result: value, ...stamp(source) });
+
   const setIndicator = (key, field, val) => {
-    save({ [key]: { ...(metrics[key] || {}), [field]: Number(val) || 0 } });
+    const v = Number(val) || 0;
+    const cur = metrics[key] || {};
+    if ((Number(cur[field]) || 0) === v) return;          // nothing changed — keep its source
+    save({ [key]: { ...cur, [field]: v, ...(field === "result" ? stamp("manual") : {}) } });
   };
 
   const setProject = (name, field, val) => {
     const projects = (metrics.projects || PROJECT_FIELDS.map(p => ({ name: p, tCreated: 0, tImproved: 0, rCreated: 0, rImproved: 0 })))
-      .map(p => p.name === name ? { ...p, [field]: Number(val) || 0 } : p);
+      .map(p => p.name === name ? { ...p, [field]: Number(val) || 0, ...(field.startsWith("r") ? stamp("manual") : {}) } : p);
+    const before = (metrics.projects || []).find(p => p.name === name);
+    if (before && (Number(before[field]) || 0) === (Number(val) || 0)) return;
     save({ projects });
   };
 
@@ -124,22 +150,20 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
     const updatedProjects = (metrics.projects || []).map(p => {
       const name = p.name.toLowerCase();
       if (name.includes("wikipedia") && name.includes("swahili"))
-        return { ...p, rCreated: activityRollup.createdSwahili, rImproved: activityRollup.improvedSwahili };
+        return { ...p, rCreated: activityRollup.createdSwahili, rImproved: activityRollup.improvedSwahili, ...stamp("rollup") };
       if (name.includes("wikipedia") && name.includes("english"))
-        return { ...p, rCreated: activityRollup.createdEnglish, rImproved: activityRollup.improvedEnglish };
+        return { ...p, rCreated: activityRollup.createdEnglish, rImproved: activityRollup.improvedEnglish, ...stamp("rollup") };
       if (name.includes("commons"))
-        return { ...p, rCreated: activityRollup.commons };
+        return { ...p, rCreated: activityRollup.commons, ...stamp("rollup") };
       if (name.includes("wikidata"))
-        return { ...p, rCreated: activityRollup.wikidata };
+        return { ...p, rCreated: activityRollup.wikidata, ...stamp("rollup") };
       return p;
     });
+    // People (participants, editors) come from the Participants list — activity
+    // sums count a person once per event, so they aren't applied from here.
     await save({
-      participants:    { ...(metrics.participants    || {}), result: activityRollup.participants },
-      allEditors:      { ...(metrics.allEditors      || {}), result: activityRollup.allEditors },
-      newEditors:      { ...(metrics.newEditors      || {}), result: activityRollup.newEditors },
-      retainedEditors: { ...(metrics.retainedEditors || {}), result: activityRollup.retainedEditors },
-      allOrganizers:   { ...(metrics.allOrganizers   || {}), result: activityRollup.organizers },
-      newOrganizers:   { ...(metrics.newOrganizers   || {}), result: activityRollup.newOrganizers },
+      allOrganizers: result("allOrganizers", activityRollup.organizers, "rollup"),
+      newOrganizers: result("newOrganizers", activityRollup.newOrganizers, "rollup"),
       projects: updatedProjects,
     });
   };
@@ -168,18 +192,21 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
   const latestContrib = latestContribMonth ? activeSummary(scopedReports, latestContribMonth) : null;
   const contribOnce   = activeAtLeastOnce(scopedReports);
   const applyActiveContributors = async (value) => {
-    await save({ activeContributors: { ...(metrics.activeContributors || {}), result: value } });
+    await save({ activeContributors: result("activeContributors", value, "reports") });
   };
   const applyRetainedFromReports = async (value) => {
-    await save({ retainedEditors: { ...(metrics.retainedEditors || {}), result: value } });
+    await save({ retainedEditors: result("retainedEditors", value, "reports") });
   };
 
+  // Retained editors chosen from the monthly reports are kept (not replaced by
+  // the registry's "edited before" count) until changed there or by hand.
+  const retainedFromReports = metrics.retainedEditors?.source === "reports";
   const applyRegistryCounts = async () => {
     await save({
-      participants:    { ...(metrics.participants    || {}), result: registryCounts.participants },
-      allEditors:      { ...(metrics.allEditors      || {}), result: registryCounts.allEditors },
-      newEditors:      { ...(metrics.newEditors      || {}), result: registryCounts.newEditors },
-      retainedEditors: { ...(metrics.retainedEditors || {}), result: registryCounts.retainedEditors },
+      participants: result("participants", registryCounts.participants, "registry"),
+      allEditors:   result("allEditors",   registryCounts.allEditors,   "registry"),
+      newEditors:   result("newEditors",   registryCounts.newEditors,   "registry"),
+      ...(retainedFromReports ? {} : { retainedEditors: result("retainedEditors", registryCounts.retainedEditors, "registry") }),
     });
   };
 
@@ -229,12 +256,9 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
   const applySuggestion = async () => {
     if (!suggestion) return;
     const patch = {};
-    if (suggestion.participants > 0)
-      patch.participants = { ...(metrics.participants || {}), result: suggestion.participants };
-    if (suggestion.allEditors > 0)
-      patch.allEditors = { ...(metrics.allEditors || {}), result: suggestion.allEditors };
-    if (suggestion.newEditors > 0)
-      patch.newEditors = { ...(metrics.newEditors || {}), result: suggestion.newEditors };
+    if (suggestion.participants > 0) patch.participants = result("participants", suggestion.participants, "wikimedia");
+    if (suggestion.allEditors > 0)   patch.allEditors   = result("allEditors",   suggestion.allEditors,   "wikimedia");
+    if (suggestion.newEditors > 0)   patch.newEditors   = result("newEditors",   suggestion.newEditors,   "wikimedia");
     await save(patch);
     setSuggestion(null);
   };
@@ -292,9 +316,8 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
 
   const applyODSuggestion = async () => {
     if (!suggestion || suggestion.source !== "outreach-dashboard") return;
+    // Contributions only — editors are counted as people from the Participants list.
     const patch = {};
-    if (suggestion.allEditors > 0)
-      patch.allEditors = { ...(metrics.allEditors || {}), result: suggestion.allEditors };
     // Map article contributions to Wikipedia project row
     // OD gives campaign totals — apply articles to Swahili Wikipedia (primary project),
     // Commons uploads to Wikimedia Commons. English Wikipedia must be entered manually.
@@ -303,10 +326,10 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
       const name = p.name.toLowerCase();
       if (!appliedWikipedia && name.includes("wikipedia") && name.includes("swahili")) {
         appliedWikipedia = true;
-        return { ...p, rCreated: suggestion.articlesCreated || p.rCreated, rImproved: suggestion.articlesEdited || p.rImproved };
+        return { ...p, rCreated: suggestion.articlesCreated || p.rCreated, rImproved: suggestion.articlesEdited || p.rImproved, ...stamp("od") };
       }
       if (name.includes("commons")) {
-        return { ...p, rCreated: suggestion.commonsUploads || p.rCreated };
+        return { ...p, rCreated: suggestion.commonsUploads || p.rCreated, ...stamp("od") };
       }
       return p;
     });
@@ -442,9 +465,10 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
             <div><span style={{ color: "#888" }}>Wikidata items:</span> <strong>{fmt(activityRollup.wikidata)}</strong></div>
           </div>
           <div style={{ fontSize: 12, color: "#666", marginBottom: 10 }}>
-            Note: these are activity-level sums — a participant in 3 events is counted 3 times. Use as a cross-check, not as unique counts.
+            People figures here are activity sums — a participant in 3 events is counted 3 times — so they're only a cross-check: participants and editors come from the Participants list below.
+            This button fills <strong>organisers</strong> and <strong>project contributions</strong> only.
           </div>
-          {canEdit && <button className="btn btn-sm btn-primary" style={{ background: "#b45309" }} onClick={applyActivityRollup}>Apply all to metrics results</button>}
+          {canEdit && <button className="btn btn-sm btn-primary" style={{ background: "#b45309" }} onClick={applyActivityRollup}>Apply organisers &amp; contributions</button>}
         </div>
       )}
 
@@ -463,7 +487,14 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
             Editors are counted once per person (the same Wikipedia username, however it was typed). New = had never edited at their first event; retained = had edited before, or came back to another event.
             New/retained come from the "Have you edited Wikipedia before?" answer on registration forms; manual entries use the "New editor" checkbox.
           </div>
-          {canEdit && <button className="btn btn-sm btn-primary" style={{ background: "#2563eb" }} onClick={applyRegistryCounts}>Apply counts to results</button>}
+          {canEdit && (
+            <div style={{ display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
+              <button className="btn btn-sm btn-primary" style={{ background: "#2563eb" }} onClick={applyRegistryCounts}>Apply participants &amp; editors</button>
+              <span style={{ fontSize: 12, color: "#666" }}>
+                Fills participants, all editors and new editors{retainedFromReports ? "; retained editors stay as chosen from the monthly reports" : " and retained editors"}.
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -520,7 +551,7 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
             <div><span style={{ color: "#888" }}>Commons uploads:</span> <strong>{fmt(suggestion.commonsUploads)}</strong></div>
           </div>
           <div style={{ fontSize: 12, color: "#666", marginBottom: 12 }}>
-            Applies: All editors to result. Articles to Swahili Wikipedia result columns. Commons uploads to Commons result. English Wikipedia must be entered manually.
+            Applies: articles to the Swahili Wikipedia result columns and Commons uploads to the Commons result. Editors are counted from the Participants list; English Wikipedia is entered by hand.
           </div>
           <div style={{ display: "flex", gap: 8 }}>
             {canEdit && <button className="btn btn-sm btn-primary" onClick={applyODSuggestion}>Apply to metrics results</button>}
@@ -530,6 +561,10 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
       )}
 
       {saved && <div style={{ background: "#e6f4ec", border: "1px solid #b7e0c8", borderRadius: 8, padding: "8px 14px", fontSize: 13, marginBottom: 16, color: "#2d7a4f" }}>✓ Metrics saved.</div>}
+
+      <div style={{ fontSize: 12, color: "#888", marginBottom: 10 }}>
+        Each result shows where it came from. Every box above fills only its own figures, so applying one never replaces another's: participants &amp; editors ← Participants list; active contributors and retained editors (if chosen) ← monthly reports; organisers &amp; contributions ← activity rollup or Outreach Dashboard. You can always type a number yourself.
+      </div>
 
       <fieldset disabled={!canEdit} style={{ border: "none", padding: 0, margin: 0 }}>
         <div className="panel" style={{ marginBottom: 20 }}>
@@ -546,7 +581,10 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
                     <tr key={key}>
                       <td style={{ fontWeight: 500 }}>{label}</td>
                       <td><input key={`${key}-t-${val.target}`} type="number" min="0" defaultValue={val.target} onBlur={e => setIndicator(key, "target", e.target.value)} style={{ width: 90 }} /></td>
-                      <td><input key={`${key}-r-${val.result}`} type="number" min="0" defaultValue={val.result} onBlur={e => setIndicator(key, "result", e.target.value)} style={{ width: 90 }} /></td>
+                      <td>
+                        <input key={`${key}-r-${val.result}`} type="number" min="0" defaultValue={val.result} onBlur={e => setIndicator(key, "result", e.target.value)} style={{ width: 90 }} />
+                        <SourceNote m={val} />
+                      </td>
                       <td><span className={`badge ${cls}`}>{p}%</span></td>
                     </tr>
                   );
@@ -573,7 +611,10 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
                       <td><input key={`${p.name}-tc-${p.tCreated}`}  type="number" min="0" defaultValue={p.tCreated}  onBlur={e => setProject(p.name, "tCreated",  e.target.value)} style={{ width: 80 }} /></td>
                       <td><input key={`${p.name}-ti-${p.tImproved}`} type="number" min="0" defaultValue={p.tImproved} onBlur={e => setProject(p.name, "tImproved", e.target.value)} style={{ width: 80 }} /></td>
                       <td><input key={`${p.name}-rc-${p.rCreated}`}  type="number" min="0" defaultValue={p.rCreated}  onBlur={e => setProject(p.name, "rCreated",  e.target.value)} style={{ width: 80 }} /></td>
-                      <td><input key={`${p.name}-ri-${p.rImproved}`} type="number" min="0" defaultValue={p.rImproved} onBlur={e => setProject(p.name, "rImproved", e.target.value)} style={{ width: 80 }} /></td>
+                      <td>
+                        <input key={`${p.name}-ri-${p.rImproved}`} type="number" min="0" defaultValue={p.rImproved} onBlur={e => setProject(p.name, "rImproved", e.target.value)} style={{ width: 80 }} />
+                        <SourceNote m={p} />
+                      </td>
                       <td><span className={`badge ${cls}`}>{overall}%</span></td>
                     </tr>
                   );

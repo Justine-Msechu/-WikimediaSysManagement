@@ -294,12 +294,19 @@ index — services usually skip `orderBy` and sort client-side instead.
   + `participantStats()`; Programs: participants with that `programId`), never
   the numbers typed on activities (often left empty). Final report Part 2
   (14.1 / 14.2) still shows the saved `metrics/{grantId}` results — filled on
-  the Metrics page ("Apply counts to results", active contributors buttons). Dashboard
+  the Metrics page ("Apply participants & editors", active contributors buttons). Dashboard
   "Participants per month" uses the month each participant was added
   (`participantMonth()`); "Activities logged" counts the grant's activities and
   notes program sessions and activities not linked to any grant (click → Activities).
   Donor report notes when activity-typed counts differ; articles
   created/improved still come from activities.
+- **Metrics apply boxes never overwrite each other** — one source per figure:
+  Participants list → participants, all / new editors, retained editors
+  (unless retained was chosen from the monthly reports — then it's kept);
+  monthly reports → active contributors, retained editors; activity rollup →
+  organisers + project contributions only (its people sums double count);
+  Outreach Dashboard → project contributions only; typing a number = "manual".
+  Each result stores `source` + `sourceAt` and shows "from … · date" under it.
 - **Participants → people** (`utils/participantPeople.js`, Participants page
   tab "People & returning", `components/ParticipantPeople.js`): the registry
   has one record per sign-up; records are one person when their Wikipedia

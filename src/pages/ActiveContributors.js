@@ -19,6 +19,7 @@ import { monthReportHtml, yearReportHtml, certificatesHtml, openPrintWindow } fr
 import logo from "../assets/logo.png";
 import { certificateArt } from "../utils/certificateArt";
 import { tidyName, nameProblem } from "../utils/names";
+import WholeWikiStats from "../components/WholeWikiStats";
 import { monthlyNews, newsText, projectsNews, projectsText, pointsBreakdown } from "../utils/monthlyNews";
 import {
   WIKIS, DEFAULT_WIKI, DEFAULT_THRESHOLD, userKey, wikiInfo, thresholdFor, fetchUserProjects, POINTS_WIKIS, POINTS_PER_LEVEL,
@@ -30,7 +31,7 @@ import {
   RETAINED_MIN_MONTHS, LABELS as YEAR_LABELS, defaultPeriod, quarters, buildYearSummary, yearSummaryToCsv,
 } from "../utils/yearSummary";
 
-const TABS = ["Report", "History", "Year summary", "Events", "Community members"];
+const TABS = ["Report", "History", "Year summary", "Events", "Whole wiki", "Community members"];
 const SCOPED_TABS = ["Report", "History", "Year summary"];
 
 function dateRange(start, end) {
@@ -1767,6 +1768,7 @@ export default function ActiveContributors({ profile, currentGrant, grantId = ""
       {tab === "History" && <History reports={scopedReports} />}
       {tab === "Year summary" && <YearSummary members={members} reports={scopedReports} scope={scope} currentGrant={currentGrant} profile={profile} org={org} signature={signature} returning={returning} />}
       {tab === "Events"  && <Events events={events} members={allMembers} forms={forms} nameFor={nameFor} addMembers={addMembers} earlier={earlierSet} profile={profile} canEdit={canEdit} isAdmin={isAdmin} showToast={showToast} />}
+      {tab === "Whole wiki" && <WholeWikiStats members={allMembers} nameFor={nameFor} addMembers={addMembers} monthRange={monthRange} profile={profile} canEdit={canEdit} showToast={showToast} />}
       {tab === "Community members" && <Members members={allMembers} volunteers={volunteers} participants={grantParticipants} participantName={nameByUsername} profile={profile} canEdit={canEdit} isAdmin={isAdmin} showToast={showToast}
         addMembers={addMembers} returning={returning} grantPeople={grantPeople} grantsOf={grantsOf} grantTitle={currentGrant?.title || currentGrant?.grantNumber || ""} />}
     </div>

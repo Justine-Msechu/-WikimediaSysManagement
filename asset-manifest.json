@@ -1,0 +1,14 @@
+{
+  "files": {
+    "main.css": "/-WikimediaSysManagement/static/css/main.160d3d5a.css",
+    "main.js": "/-WikimediaSysManagement/static/js/main.2dfba074.js",
+    "static/media/logo.png": "/-WikimediaSysManagement/static/media/logo.50a58f1dee6ba5a4eefa.png",
+    "index.html": "/-WikimediaSysManagement/index.html",
+    "main.160d3d5a.css.map": "/-WikimediaSysManagement/static/css/main.160d3d5a.css.map",
+    "main.2dfba074.js.map": "/-WikimediaSysManagement/static/js/main.2dfba074.js.map"
+  },
+  "entrypoints": [
+    "static/css/main.160d3d5a.css",
+    "static/js/main.2dfba074.js"
+  ]
+}

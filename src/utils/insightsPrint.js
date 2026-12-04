@@ -138,11 +138,11 @@ export function insightsReportHtml({ lang = "en", periodText = "", highlights = 
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #1f2a22; margin: 0; background: #f5f4f0; line-height: 1.55; }
   .page { max-width: 820px; margin: 24px auto; background: #fff; padding: 0 0 28px; border-radius: 10px; overflow: hidden; box-shadow: 0 1px 6px rgba(0,0,0,.08); }
-  .head { background: #1c2b1e; color: #fff; padding: 24px 32px; display: flex; align-items: center; gap: 18px; }
-  .head img { width: 58px; height: 58px; border-radius: 50%; background: #fff; object-fit: contain; }
-  .head .org { font-size: 13px; opacity: .85; letter-spacing: .02em; }
-  .head h1 { font-size: 26px; margin: 2px 0 0; font-weight: 700; }
-  .head .period { font-size: 16px; color: #9fd4b1; margin-top: 2px; }
+  .head { background: #fff; color: #1c2b1e; padding: 22px 32px 18px; display: flex; align-items: center; gap: 20px; border-top: 8px solid #1c2b1e; border-bottom: 3px solid #4a9e6b; }
+  .head img { height: 84px; width: auto; max-width: 120px; object-fit: contain; flex-shrink: 0; }
+  .head .org { font-size: 13px; color: #44514a; letter-spacing: .02em; }
+  .head h1 { font-size: 26px; margin: 2px 0 0; font-weight: 700; color: #1c2b1e; }
+  .head .period { font-size: 16px; color: #2d7a4f; font-weight: 600; margin-top: 2px; }
   .body { padding: 8px 32px 0; }
   h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: #2d7a4f; margin: 26px 0 12px; border-bottom: 2px solid #e3efe7; padding-bottom: 6px; }
   .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
@@ -157,7 +157,7 @@ export function insightsReportHtml({ lang = "en", periodText = "", highlights = 
   .foot { margin: 26px 32px 0; padding-top: 10px; border-top: 1px solid #e5e7eb; font-size: 11px; color: #6b7280; display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
   .bar { text-align: center; margin: 16px 0 0; }
   .bar button { background: #2d7a4f; color: #fff; border: 0; border-radius: 6px; padding: 10px 18px; font-size: 14px; cursor: pointer; }
-  @media (max-width: 640px) { .cards { grid-template-columns: 1fr 1fr; } dl { grid-template-columns: 1fr; } .head, .body { padding-left: 18px; padding-right: 18px; } .foot { margin: 20px 18px 0; } }
+  @media (max-width: 640px) { .cards { grid-template-columns: 1fr 1fr; } dl { grid-template-columns: 1fr; } .head, .body { padding-left: 18px; padding-right: 18px; } .head img { height: 64px; } .foot { margin: 20px 18px 0; } }
   @media print { body { background: #fff; } .page { margin: 0; box-shadow: none; border-radius: 0; max-width: none; } .bar { display: none; } }
 </style></head><body>
 <div class="bar"><button onclick="window.print()">${esc(t.print)}</button></div>

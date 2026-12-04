@@ -75,3 +75,38 @@ test("share, patterns and findings", () => {
   expect(findings[0].sw).toMatch(/^Mwezi Desemba 2025/);
   expect(findings.some(f => f.id === "pattern-eventsActive")).toBe(true);
 });
+
+test("monthInsights: wiki change, share, events, members, came back, recruit", () => {
+  const { monthInsights } = require("./insights");
+  const trend = [
+    { month: "2025-11", active: 42, edits: 2000, newPages: 100, newAccounts: 90 },
+    { month: "2026-10", active: 63, edits: 5872, newPages: 3338, newAccounts: 119 },
+    { month: "2026-11", active: 59, edits: 10365, newPages: 6088, newAccounts: 115 },
+  ];
+  const topByMonth = new Map([
+    ["2026-10", [{ username: "Amina", edits: 50 }]],
+    ["2026-11", [{ username: "Amina", edits: 300 }, { username: "Baraka", edits: 40 }, { username: "Stranger", edits: 30 }]],
+  ]);
+  const activity = new Map([
+    ["2026-10", { editing: new Set(["amina"]), active: new Set(), articles: new Map() }],
+    ["2026-11", { editing: new Set(["amina", "baraka", "stranger"]), active: new Set(), articles: new Map() }],
+  ]);
+  const report = { rows: [
+    { username: "Amina", name: "Amina J", articles: 40, created: 5, active: true, editing: true },
+    { username: "Baraka", name: "Baraka M", articles: 3, created: 0, active: false, editing: true },
+  ] };
+  const people = [{ username: "Baraka", attended: new Set(["f1"]), isNew: true }, { username: "", attended: new Set(["f1"]), isNew: true }];
+  const { facts, findings } = monthInsights({
+    month: "2026-11", trend, topByMonth, activity, memberKeys: new Set(["amina", "baraka"]), people,
+    eventList: [{ title: "Edit-a-thon Novemba" }], report,
+  });
+  const byId = Object.fromEntries(findings.map(f => [f.id, f]));
+  expect(byId["m-wiki"].en).toContain("59 active editors (4 fewer than October 2026; 17 more than November 2025)");
+  expect(byId["m-wiki"].sw).toContain("4 pungufu ya Oktoba 2026; 17 zaidi ya Novemba 2025");
+  expect(byId["m-share"].en).toMatch(/^2 of the 59 active editors \(3%\).*1 percentage point up on October 2026/);
+  expect(byId["m-events"].en).toContain("We held 1 event in November 2026 (Edit-a-thon Novemba). 2 people took part, 2 of them new to Wikipedia; 1 have a username and 1 edited that month.");
+  expect(byId["m-members"].en).toContain("Best contributor: Amina J (40 articles)");
+  expect(byId["m-back"].en).toBe("1 community member edited in November 2026 without having edited in October 2026.");
+  expect(byId["m-recruit"].en).toContain("1 active editor in November 2026 isn't our member yet (for example Stranger)");
+  expect(facts.recruit).toHaveLength(1);
+});

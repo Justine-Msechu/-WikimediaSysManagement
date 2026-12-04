@@ -8,11 +8,11 @@ import { listenPrograms } from "../services/programService";
 import { listenForms, getAllRegistrations } from "../services/registrationService";
 import { listenCommunityMembers, listenContributorReports, listenContributorEvents } from "../services/contributorService";
 import { participantsForGrant, grantMonthRange } from "../utils/grantScope";
-import { DEFAULT_WIKI, userKey, lastFullMonth, shiftMonth } from "../utils/wikiContribs";
+import { DEFAULT_WIKI, userKey, lastFullMonth, shiftMonth, reportScope, thresholdFor } from "../utils/wikiContribs";
 import { fetchWikiTrend, fetchTopEditors } from "../utils/wikiStats";
 import {
   monthsBetween, monthText, wikiActivity, eventsByMonth, peopleJourneys, growthFunnel, shareByMonth,
-  findPatterns, genderRetention, seasons, keyFindings, DEFINITIONS, STRENGTHS, STILL_AFTER,
+  findPatterns, genderRetention, seasons, keyFindings, DEFINITIONS, STRENGTHS, STILL_AFTER, monthInsights, eventsInMonth,
 } from "../utils/insights";
 import { esc, openPrintWindow } from "../utils/contributorPrint";
 
@@ -20,13 +20,18 @@ const WIKI = DEFAULT_WIKI;   // Swahili Wikipedia
 const GREEN = "#2d7a4f", BLUE = "#2563eb", GRAY = "#9ca3af";
 
 const PERIODS = [
+  { id: "month", en: "One month" },
   { id: "grant", en: "This grant" },
   { id: "12",    en: "Last 12 months" },
   { id: "24",    en: "Last 24 months" },
 ];
 
-function periodRange(period, grant) {
+function periodRange(period, grant, month) {
   const last = lastFullMonth();
+  if (period === "month") {
+    const m = month && month <= last ? month : last;
+    return { start: m, end: m, grant: false, month: m, fetchStart: shiftMonth(m, -12) };   // a year back for comparisons
+  }
   if (period === "grant") {
     const g = grantMonthRange(grant);
     if (g && g.start <= last) return { start: g.start, end: g.end < last ? g.end : last, grant: true };
@@ -101,6 +106,89 @@ function Scatter({ points, xLabel, yLabel, unusual = [] }) {
   );
 }
 
+// ── One month at a glance ─────────────────────────────────────────────────────
+function delta(now, before) {
+  if (before === undefined || before === null) return null;
+  const d = now - before;
+  return { text: d === 0 ? "same" : `${d > 0 ? "▲" : "▼"} ${Math.abs(d).toLocaleString("en-GB")}`, color: d > 0 ? GREEN : d < 0 ? "#c0392b" : "#888" };
+}
+
+function MonthView({ f, month, loading }) {
+  if (!f) return null;
+  const prevLabel = shortMonth(shiftMonth(month, -1)), yearLabel = shortMonth(shiftMonth(month, -12));
+  const tiles = [
+    { label: "Active editors on the wiki", value: f.row ? f.row.active.toLocaleString("en-GB") : "—",
+      notes: [[delta(f.row?.active, f.prev?.active), prevLabel], [delta(f.row?.active, f.last?.active), yearLabel]] },
+    { label: "Of them, our members", value: f.sNow ? `${f.sNow.activeMembers} (${f.sNow.peoplePct}%)` : "—", color: "green",
+      notes: [[f.sNow && f.sPrev ? delta(f.sNow.activeMembers, f.sPrev.activeMembers) : null, prevLabel]] },
+    { label: "Our part of article edits", value: f.sNow ? `${f.sNow.editsPct}%` : "—", color: "blue" },
+    { label: "Our events", value: f.events.length },
+    { label: "People who took part", value: f.people, sub: f.people ? `${f.newPeople} new to Wikipedia · ${f.editedNow} edited` : "" },
+    { label: "Members editing", value: f.news ? f.news.editing : "—", sub: f.news ? `${f.news.active} active contributors` : "no saved report" },
+    { label: "Articles improved by members", value: f.news ? f.news.articles.toLocaleString("en-GB") : "—", sub: f.news ? `${f.news.created} new` : "" },
+    { label: "New articles on the wiki", value: f.row ? f.row.newPages.toLocaleString("en-GB") : "—", sub: f.row ? `${f.row.newAccounts} new accounts` : "" },
+  ];
+  return (
+    <>
+      <div className="panel">
+        <div className="panel-title">{monthText(month)} at a glance</div>
+        {!f.row && !loading && <div className="alert alert-info">Wikimedia hasn't published {monthText(month)} yet. It usually appears in the first days of the next month.</div>}
+        {f.reportMissing && (
+          <div className="alert alert-warn">
+            No saved monthly report for {monthText(month)}. To see what our members did, open Active contributors → Report, choose
+            Swahili Wikipedia, "Whole wiki" and {monthText(month)}, then fetch and save it.
+          </div>
+        )}
+        <div className="card-grid" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))" }}>
+          {tiles.map(t => (
+            <div key={t.label} className="stat-card">
+              <div className="stat-label">{t.label}</div>
+              <div className={`stat-value ${t.color || ""}`}>{t.value}</div>
+              {(t.notes || []).filter(([d]) => d).map(([d, label]) => (
+                <div key={label} style={{ fontSize: 11, color: d.color }}>{d.text} <span style={{ color: "#888" }}>vs {label}</span></div>
+              ))}
+              {t.sub && <div style={{ fontSize: 11, color: "#888" }}>{t.sub}</div>}
+            </div>
+          ))}
+        </div>
+        {f.events.length > 0 && (
+          <div style={{ fontSize: 13, marginTop: 12 }}>
+            <b>Events:</b> {f.events.map(e => e.title).join(" · ")}
+          </div>
+        )}
+        {f.bestNames.length > 0 && <div style={{ fontSize: 13, marginTop: 6 }}><b>Best contributor:</b> {f.bestNames.join(", ")}</div>}
+      </div>
+
+      {f.recruit.length > 0 && (
+        <div className="panel">
+          <div className="panel-title">Active on the wiki but not our members ({f.recruit.length})</div>
+          <div style={{ fontSize: 12, color: "#888", marginBottom: 10 }}>
+            People to invite to our events. Add them on Active contributors → Whole wiki. For the team: don't share these names publicly.
+          </div>
+          <div style={{ overflowX: "auto" }}>
+            <table>
+              <thead><tr><th>Username</th><th>Article edits</th></tr></thead>
+              <tbody>
+                {f.recruit.slice(0, 15).map(t => (
+                  <tr key={t.username}>
+                    <td><a href={`https://${WIKI}/wiki/Special:Contributions/${encodeURIComponent(t.username.replace(/ /g, "_"))}`} target="_blank" rel="noreferrer">{t.username}</a></td>
+                    <td>{t.edits.toLocaleString("en-GB")}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {f.recruit.length > 15 && <div style={{ fontSize: 12, color: "#888", marginTop: 6 }}>…and {f.recruit.length - 15} more.</div>}
+        </div>
+      )}
+
+      <div className="alert alert-info">
+        Patterns, the event-to-editor funnel and our share over time need many months. Choose "This grant" or "Last 24 months" to see them.
+      </div>
+    </>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────────────────────
 export default function Insights({ grantId = "", currentGrant, firstGrantId = "" }) {
   const [participants, setParticipants] = useState([]);
@@ -110,7 +198,8 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
   const [members, setMembers]           = useState([]);
   const [reports, setReports]           = useState([]);
   const [events, setEvents]             = useState([]);
-  const [period, setPeriod]             = useState("grant");
+  const [period, setPeriod]             = useState("month");
+  const [month, setMonth]               = useState(lastFullMonth());
   const [lang, setLang]                 = useState("en");
   const [skipUnusual, setSkipUnusual]   = useState(false);
   const [trend, setTrend]               = useState([]);
@@ -126,7 +215,12 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
     return () => u.forEach(f => f());
   }, []);
 
-  const range = periodRange(period, currentGrant);
+  const range = periodRange(period, currentGrant, month);
+  const fetchStart = range.fetchStart || range.start;
+  const monthChoices = useMemo(() => {
+    const last = lastFullMonth();
+    return Array.from({ length: 36 }, (_, i) => shiftMonth(last, -i));
+  }, []);
 
   // Whole-wiki figures + top editors for every month of the period.
   useEffect(() => {
@@ -134,7 +228,7 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
     setLoading(true); setError("");
     (async () => {
       try {
-        const rows = await fetchWikiTrend(WIKI, range.start, range.end);
+        const rows = await fetchWikiTrend(WIKI, fetchStart, range.end);
         const map = new Map();
         const months = rows.map(r => r.month);
         for (let i = 0; i < months.length; i += 6) {
@@ -149,7 +243,7 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
       }
     })();
     return () => { live = false; };
-  }, [range.start, range.end]);
+  }, [fetchStart, range.end]);
 
   const data = useMemo(() => {
     const inPeriod = (m) => m >= range.start && m <= range.end;
@@ -165,15 +259,25 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
     const patterns = findPatterns({ months, share, people, activity, lastMonth: range.end, skipUnusual });
     const gender = genderRetention(funnel, activity, range.end);
     const season = seasons(months);
+    if (range.month) {
+      const memberName = new Map(members.map(m => [userKey(m.wikimediaUsername), m.name]));
+      const report = reports.find(r => (r.wiki || DEFAULT_WIKI) === WIKI && r.month === range.month && reportScope(r) === "all") || null;
+      const mi = monthInsights({
+        month: range.month, trend, topByMonth, activity, memberKeys, memberName, people,
+        eventList: eventsInMonth({ forms, events }, range.month), report, threshold: thresholdFor(WIKI),
+      });
+      return { people, months, share, funnel, patterns, gender, season, findings: mi.findings, monthFacts: mi.facts };
+    }
     const findings = keyFindings({ share, funnel, patterns, gender, season });
-    return { people, months, share, funnel, patterns, gender, season, findings };
-  }, [participants, programs, forms, registrations, members, reports, events, trend, topByMonth, range.start, range.end, range.grant, grantId, firstGrantId, skipUnusual]);
+    return { people, months, share, funnel, patterns, gender, season, findings, monthFacts: null };
+  }, [participants, programs, forms, registrations, members, reports, events, trend, topByMonth, range.start, range.end, range.grant, range.month, grantId, firstGrantId, skipUnusual]);
 
   const copy = async (id, text) => {
     try { await navigator.clipboard.writeText(text); setCopied(id); setTimeout(() => setCopied(""), 1500); }
     catch { alert("Could not copy. Select the text and copy it by hand."); }
   };
-  const allText = data.findings.map(f => `• ${f[lang]}`).join("\n");
+  const shareable = data.findings.filter(f => !f.internal);
+  const allText = shareable.map(f => `• ${f[lang]}`).join("\n");
   const periodText = `${monthText(range.start, lang)} – ${monthText(range.end, lang)}`;
 
   const print = () => {
@@ -187,7 +291,7 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
       .no-print{margin:16px 0}@media print{.no-print{display:none}}</style></head><body>
       <div class="no-print"><button onclick="window.print()">Print / Save PDF</button></div>
       <h1>${esc(t.title)}: Wikimedia Community Kilimanjaro</h1><div class="sub">${esc(periodText)}</div>
-      <h2>${esc(t.findings)}</h2><ul>${data.findings.map(f => `<li>${esc(f[lang])}</li>`).join("")}</ul>
+      <h2>${esc(t.findings)}</h2><ul>${shareable.map(f => `<li>${esc(f[lang])}</li>`).join("")}</ul>
       <h2>${esc(t.defs)}</h2><dl>${DEFINITIONS.map(d => `<dt>${esc(d.term[lang])}</dt><dd>${esc(d[lang])}</dd>`).join("")}</dl>
       </body></html>`);
   };
@@ -205,7 +309,12 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
         {PERIODS.map(p => (
           <button key={p.id} className={`btn btn-sm ${period === p.id ? "btn-primary" : ""}`} onClick={() => setPeriod(p.id)}>{p.en}</button>
         ))}
-        <span style={{ fontSize: 12, color: "#888" }}>{periodText}{period === "grant" && !range.grant ? " (the grant hasn't started, so the last 12 months)" : ""}</span>
+        {period === "month" && (
+          <select value={range.month} onChange={e => setMonth(e.target.value)} style={{ width: "auto", minWidth: 150 }} aria-label="Month">
+            {monthChoices.map(m => <option key={m} value={m}>{monthText(m)}</option>)}
+          </select>
+        )}
+        <span style={{ fontSize: 12, color: "#888" }}>{period === "month" ? "" : periodText}{period === "grant" && !range.grant ? " (the grant hasn't started, so the last 12 months)" : ""}</span>
         <span style={{ flex: 1 }} />
         <span style={{ fontSize: 13, color: "#666" }}>Language:</span>
         <button className={`btn btn-sm ${lang === "en" ? "btn-primary" : ""}`} onClick={() => setLang("en")}>English</button>
@@ -229,7 +338,10 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
           <ul style={{ margin: 0, paddingLeft: 0, listStyle: "none" }}>
             {data.findings.map(f => (
               <li key={f.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid #f0f0ec" }}>
-                <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.55 }}>{f[lang]}</div>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.55 }}>
+                  {f.internal && <span className="badge badge-amber" style={{ marginRight: 6 }}>For the team</span>}
+                  {f[lang]}
+                </div>
                 <button className="btn btn-sm" style={{ flexShrink: 0 }} onClick={() => copy(f.id, f[lang])}>{copied === f.id ? "✓" : "Copy"}</button>
               </li>
             ))}
@@ -240,6 +352,7 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
         </div>
       </div>
 
+      {range.month ? <MonthView f={data.monthFacts} month={range.month} loading={loading} /> : (<>
       {/* ── Our share ── */}
       <div className="panel">
         <div className="panel-title">Our share of Swahili Wikipedia</div>
@@ -367,6 +480,8 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
           </div>
         </div>
       )}
+
+      </>)}
 
       {/* ── Definitions ── */}
       <div className="panel">

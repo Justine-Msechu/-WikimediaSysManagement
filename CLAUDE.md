@@ -389,6 +389,14 @@ index — services usually skip `orderBy` and sort client-side instead.
   3.5) are shown in orange and can be left out. Wording says "linked", never "caused".
   Events per month (`eventsByMonth()`) = dashboard events running + dated forms
   not linked to one.
+- **One month** (default period, month picker, 36 months back): `monthInsights()`
+  = findings for that month (wiki active editors vs the previous month and the
+  same month last year, our share and its change, events held (`eventsInMonth()`)
+  and their participants, members' saved report (editing, active, articles,
+  best contributor), members back after a quiet month, active non-members to
+  invite) + "at a glance" tiles. The invite finding is `internal`: marked
+  "For the team" and left out of Copy all / Print. Patterns and funnel only
+  show for multi-month periods.
 - **Definitions** (`DEFINITIONS`): one meaning per term, EN + SW. Keep them in
   line with the rules in this file when a measure changes.
 

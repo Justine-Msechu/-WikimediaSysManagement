@@ -14,7 +14,10 @@ import {
   monthsBetween, monthText, wikiActivity, eventsByMonth, peopleJourneys, growthFunnel, shareByMonth,
   findPatterns, genderRetention, seasons, keyFindings, DEFINITIONS, STRENGTHS, STILL_AFTER, monthInsights, eventsInMonth,
 } from "../utils/insights";
-import { esc, openPrintWindow } from "../utils/contributorPrint";
+import { openPrintWindow } from "../utils/contributorPrint";
+import { insightsReportHtml, monthHighlights, periodHighlights } from "../utils/insightsPrint";
+import { listenSettings } from "../services/settingsService";
+import logo from "../assets/logo.png";
 
 const WIKI = DEFAULT_WIKI;   // Swahili Wikipedia
 const GREEN = "#2d7a4f", BLUE = "#2563eb", GRAY = "#9ca3af";
@@ -207,10 +210,11 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
   const [loading, setLoading]           = useState(false);
   const [error, setError]               = useState("");
   const [copied, setCopied]             = useState("");
+  const [settings, setSettings]         = useState(null);
 
   useEffect(() => {
     const u = [listenParticipants(setParticipants), listenPrograms(setPrograms), listenForms(setForms),
-      listenCommunityMembers(setMembers), listenContributorReports(setReports), listenContributorEvents(setEvents)];
+      listenCommunityMembers(setMembers), listenContributorReports(setReports), listenContributorEvents(setEvents), listenSettings(setSettings)];
     getAllRegistrations().then(setRegs).catch(() => {});
     return () => u.forEach(f => f());
   }, []);
@@ -261,10 +265,12 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
     const season = seasons(months);
     if (range.month) {
       const memberName = new Map(members.map(m => [userKey(m.wikimediaUsername), m.name]));
-      const report = reports.find(r => (r.wiki || DEFAULT_WIKI) === WIKI && r.month === range.month && reportScope(r) === "all") || null;
+      const savedReport = (m) => reports.find(r => (r.wiki || DEFAULT_WIKI) === WIKI && r.month === m && reportScope(r) === "all") || null;
+      const report = savedReport(range.month);
+      const prevReport = savedReport(shiftMonth(range.month, -1));
       const mi = monthInsights({
         month: range.month, trend, topByMonth, activity, memberKeys, memberName, people,
-        eventList: eventsInMonth({ forms, events }, range.month), report, threshold: thresholdFor(WIKI),
+        eventList: eventsInMonth({ forms, events }, range.month), report, prevReport, threshold: thresholdFor(WIKI),
       });
       return { people, months, share, funnel, patterns, gender, season, findings: mi.findings, monthFacts: mi.facts };
     }
@@ -277,23 +283,15 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
     catch { alert("Could not copy. Select the text and copy it by hand."); }
   };
   const shareable = data.findings.filter(f => !f.internal);
-  const allText = shareable.map(f => `• ${f[lang]}`).join("\n");
-  const periodText = `${monthText(range.start, lang)} – ${monthText(range.end, lang)}`;
+  const allText = shareable.map(f => (f.title ? `${f.title[lang]}\n${f[lang]}` : f[lang])).join("\n\n");
+  const periodText = range.month ? monthText(range.month, lang) : `${monthText(range.start, lang)} – ${monthText(range.end, lang)}`;
 
   const print = () => {
-    const t = lang === "sw"
-      ? { title: "Maarifa ya jamii", findings: "Matokeo muhimu", defs: "Maana ya takwimu" }
-      : { title: "Community insights", findings: "Key findings", defs: "What the numbers mean" };
-    openPrintWindow(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(t.title)}</title>
-      <style>body{font-family:system-ui,sans-serif;max-width:760px;margin:32px auto;padding:0 20px;color:#222;line-height:1.55}
-      h1{font-size:22px;margin:0}h2{font-size:16px;margin:24px 0 8px;color:#2d7a4f}.sub{color:#666;font-size:13px}
-      li{margin-bottom:8px}dt{font-weight:600;margin-top:8px}dd{margin:2px 0 0 0;color:#444;font-size:14px}
-      .no-print{margin:16px 0}@media print{.no-print{display:none}}</style></head><body>
-      <div class="no-print"><button onclick="window.print()">Print / Save PDF</button></div>
-      <h1>${esc(t.title)}: Wikimedia Community Kilimanjaro</h1><div class="sub">${esc(periodText)}</div>
-      <h2>${esc(t.findings)}</h2><ul>${shareable.map(f => `<li>${esc(f[lang])}</li>`).join("")}</ul>
-      <h2>${esc(t.defs)}</h2><dl>${DEFINITIONS.map(d => `<dt>${esc(d.term[lang])}</dt><dd>${esc(d[lang])}</dd>`).join("")}</dl>
-      </body></html>`);
+    const highlights = range.month ? monthHighlights(data.monthFacts, range.month, lang) : periodHighlights(data, lang);
+    openPrintWindow(insightsReportHtml({
+      lang, periodText, highlights, findings: data.findings, monthMode: !!range.month,
+      org: { orgName: settings?.org?.name || "Wikimedia Community Kilimanjaro", logoUrl: window.location.origin + logo },
+    }));
   };
 
   const funnelMax = Math.max(1, data.funnel.steps[0].count);
@@ -329,7 +327,7 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
           <div className="panel-title" style={{ margin: 0 }}>{lang === "sw" ? "Matokeo muhimu" : "Key findings"}</div>
           <div className="btn-row" style={{ margin: 0 }}>
             <button className="btn btn-sm" onClick={() => copy("all", allText)} disabled={!data.findings.length}>{copied === "all" ? "✓ Copied" : "Copy all"}</button>
-            <button className="btn btn-sm" onClick={print} disabled={!data.findings.length}>🖨 Print / PDF</button>
+            <button className="btn btn-sm btn-primary" onClick={print} disabled={!data.findings.length}>🖨 Print report</button>
           </div>
         </div>
         {data.findings.length === 0 ? (
@@ -339,10 +337,14 @@ export default function Insights({ grantId = "", currentGrant, firstGrantId = ""
             {data.findings.map(f => (
               <li key={f.id} style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: "10px 0", borderTop: "1px solid #f0f0ec" }}>
                 <div style={{ flex: 1, minWidth: 0, fontSize: 14, lineHeight: 1.55 }}>
-                  {f.internal && <span className="badge badge-amber" style={{ marginRight: 6 }}>For the team</span>}
+                  {f.title && (
+                    <div style={{ fontWeight: 600, fontSize: 13, color: "#1c2b1e", marginBottom: 2 }}>
+                      {f.title[lang]}{f.internal && <span className="badge badge-amber" style={{ marginLeft: 6 }}>For the team</span>}
+                    </div>
+                  )}
                   {f[lang]}
                 </div>
-                <button className="btn btn-sm" style={{ flexShrink: 0 }} onClick={() => copy(f.id, f[lang])}>{copied === f.id ? "✓" : "Copy"}</button>
+                <button className="btn btn-sm" style={{ flexShrink: 0 }} onClick={() => copy(f.id, f.title ? `${f.title[lang]}\n${f[lang]}` : f[lang])}>{copied === f.id ? "✓" : "Copy"}</button>
               </li>
             ))}
           </ul>

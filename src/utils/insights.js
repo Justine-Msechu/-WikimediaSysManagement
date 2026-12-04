@@ -266,9 +266,16 @@ function describe(def, r, n, unit, min) {
   }
   const base = s === "none" ? def.none : r > 0 ? def.pos : def.neg;
   const rr = r === null ? "—" : r.toFixed(2);
+  const plainEn = { strong: "a strong link", some: "some link" }[s];
+  const plainSw = { strong: "uhusiano mkubwa", some: "uhusiano kiasi" }[s];
   return {
     en: `${base.en} (${STRENGTHS[s].en.toLowerCase()}, r = ${rr}, ${n} ${unitEn}).`,
     sw: `${base.sw} (${STRENGTHS[s].sw.toLowerCase()}, r = ${rr}, ${unitSw} ${n}).`,
+    // For readers who aren't data people: no r, no jargon.
+    plain: plainEn ? {
+      en: `${base.en}, based on ${n} ${unitEn}. This shows ${plainEn}, but it doesn't prove that one causes the other.`,
+      sw: `${base.sw}, kwa kuzingatia ${unitSw} ${n}. Hii inaonyesha ${plainSw}, lakini haithibitishi kwamba moja husababisha nyingine.`,
+    } : null,
   };
 }
 
@@ -355,52 +362,52 @@ export function seasons(months) {
 }
 
 // ── Key findings (ready to share) ─────────────────────────────────────────────
-export function keyFindings({ share = [], funnel = null, patterns = [], gender = null, season = null, wikiLabel = "Swahili Wikipedia", wikiLabelSw = "Wikipedia ya Kiswahili" } = {}) {
+export function keyFindings({ share = [], funnel = null, patterns = [], gender = null, season = null } = {}) {
   const out = [];
   const latest = share[share.length - 1];
   if (latest) {
     out.push({
-      id: "share",
-      en: `In ${monthText(latest.month)}, ${latest.activeMembers} of the ${fmt(latest.active)} active editors on ${wikiLabel} (${latest.peoplePct}%) were Kilimanjaro community members, making ${latest.editsPct}% of all article edits.`,
-      sw: `Mwezi ${monthText(latest.month, "sw")}, wahariri ${latest.activeMembers} kati ya wahariri hai ${fmt(latest.active)} wa ${wikiLabelSw} (${latest.peoplePct}%) walikuwa wanajamii wa Kilimanjaro, na walifanya ${latest.editsPct}% ya mahariri yote ya makala.`,
+      id: "share", title: { en: "Our community's part", sw: "Mchango wa jamii yetu" },
+      en: `In ${monthText(latest.month)}, ${latest.activeMembers} of the ${fmt(latest.active)} people who edited Swahili Wikipedia regularly (${latest.peoplePct}%) were members of our community. Our members made ${latest.editsPct}% of all article edits.`,
+      sw: `Mwezi ${monthText(latest.month, "sw")}, watu ${latest.activeMembers} kati ya ${fmt(latest.active)} waliohariri Wikipedia ya Kiswahili mara kwa mara (${latest.peoplePct}%) walikuwa wanajamii wetu. Wanajamii wetu walifanya ${latest.editsPct}% ya mahariri yote ya makala.`,
     });
   }
   if (share.length >= 2) {
-    const avgP = Math.round(share.reduce((s, r) => s + r.peoplePct, 0) / share.length);
-    const avgE = Math.round(share.reduce((s, r) => s + r.editsPct, 0) / share.length);
+    const avgP = Math.round(share.reduce((s2, r) => s2 + r.peoplePct, 0) / share.length);
+    const avgE = Math.round(share.reduce((s2, r) => s2 + r.editsPct, 0) / share.length);
     out.push({
-      id: "shareAvg",
-      en: `Over ${share.length} months (${monthText(share[0].month)} – ${monthText(latest.month)}), our members were on average ${avgP}% of ${wikiLabel}'s active editors and made ${avgE}% of its article edits.`,
-      sw: `Katika miezi ${share.length} (${monthText(share[0].month, "sw")} – ${monthText(latest.month, "sw")}), wanajamii wetu walikuwa kwa wastani ${avgP}% ya wahariri hai wa ${wikiLabelSw} na walifanya ${avgE}% ya mahariri yake ya makala.`,
+      id: "shareAvg", title: { en: "Over the whole period", sw: "Katika kipindi chote" },
+      en: `Over the ${share.length} months from ${monthText(share[0].month)} to ${monthText(latest.month)}, our members were on average ${avgP}% of Swahili Wikipedia's regular editors and made ${avgE}% of its article edits.`,
+      sw: `Katika miezi ${share.length} kuanzia ${monthText(share[0].month, "sw")} hadi ${monthText(latest.month, "sw")}, wanajamii wetu walikuwa kwa wastani ${avgP}% ya wahariri wa kawaida wa Wikipedia ya Kiswahili na walifanya ${avgE}% ya mahariri yake ya makala.`,
     });
   }
   if (funnel && funnel.steps[0].count) {
-    const st = Object.fromEntries(funnel.steps.map(s => [s.id, s]));
+    const st = Object.fromEntries(funnel.steps.map(x => [x.id, x]));
     const stillPct = pct(st.still.count, st.still.of);
     out.push({
-      id: "funnel",
-      en: `${fmt(st.took.count)} people took part in our events; ${fmt(st.username.count)} have a Wikipedia username and ${fmt(st.edited.count)} edited in their event month or the next.` +
-        (st.still.of ? ` Of the ${fmt(st.still.of)} whose first event was ${STILL_AFTER}+ months ago, ${fmt(st.still.count)} (${stillPct}%) are still editing.` : ""),
-      sw: `Watu ${fmt(st.took.count)} walishiriki matukio yetu; ${fmt(st.username.count)} wana jina la mtumiaji la Wikipedia na ${fmt(st.edited.count)} walihariri katika mwezi wa tukio au unaofuata.` +
-        (st.still.of ? ` Kati ya ${fmt(st.still.of)} ambao tukio lao la kwanza lilikuwa miezi ${STILL_AFTER}+ iliyopita, ${fmt(st.still.count)} (${stillPct}%) bado wanahariri.` : ""),
+      id: "funnel", title: { en: "From our events to Wikipedia", sw: "Kutoka matukio yetu hadi Wikipedia" },
+      en: `${fmt(st.took.count)} people took part in our events. ${fmt(st.username.count)} of them have a Wikipedia account, and ${fmt(st.edited.count)} edited in the month of their event or the month after.` +
+        (st.still.of ? ` Of the ${fmt(st.still.of)} people whose first event was at least ${STILL_AFTER} months ago, ${fmt(st.still.count)} (${stillPct}%) are still editing.` : ""),
+      sw: `Watu ${fmt(st.took.count)} walishiriki matukio yetu. ${fmt(st.username.count)} kati yao wana akaunti ya Wikipedia, na ${fmt(st.edited.count)} walihariri katika mwezi wa tukio lao au mwezi uliofuata.` +
+        (st.still.of ? ` Kati ya watu ${fmt(st.still.of)} ambao tukio lao la kwanza lilikuwa angalau miezi ${STILL_AFTER} iliyopita, ${fmt(st.still.count)} (${stillPct}%) bado wanahariri.` : ""),
     });
   }
   for (const p of patterns) {
-    if (p.strength === "strong" || p.strength === "some") out.push({ id: `pattern-${p.id}`, en: p.text.en, sw: p.text.sw });
+    if ((p.strength === "strong" || p.strength === "some") && p.text.plain) out.push({ id: `pattern-${p.id}`, title: p.title, en: p.text.plain.en, sw: p.text.plain.sw });
   }
   if (gender?.enough) {
     const [w, m] = gender.groups;
     out.push({
-      id: "gender",
-      en: `${w.rate}% of women and ${m.rate}% of men who joined our events were still editing ${STILL_AFTER}+ months later (${w.n} women, ${m.n} men).`,
-      sw: `${w.rate}% ya wanawake na ${m.rate}% ya wanaume walioshiriki matukio yetu bado walikuwa wanahariri baada ya miezi ${STILL_AFTER}+ (wanawake ${w.n}, wanaume ${m.n}).`,
+      id: "gender", title: { en: "Women and men", sw: "Wanawake na wanaume" },
+      en: `Among people whose first event was at least ${STILL_AFTER} months ago, ${w.rate}% of women and ${m.rate}% of men are still editing (${w.n} women, ${m.n} men).`,
+      sw: `Kati ya watu ambao tukio lao la kwanza lilikuwa angalau miezi ${STILL_AFTER} iliyopita, ${w.rate}% ya wanawake na ${m.rate}% ya wanaume bado wanahariri (wanawake ${w.n}, wanaume ${m.n}).`,
     });
   }
   if (season && season.busiest.month !== season.quietest.month) {
     out.push({
-      id: "season",
-      en: `The busiest month was ${monthText(season.busiest.month)} with ${fmt(season.busiest.active)} active editors; the quietest was ${monthText(season.quietest.month)} with ${fmt(season.quietest.active)}.`,
-      sw: `Mwezi wenye shughuli nyingi zaidi ulikuwa ${monthText(season.busiest.month, "sw")} wenye wahariri hai ${fmt(season.busiest.active)}; wenye shughuli chache zaidi ulikuwa ${monthText(season.quietest.month, "sw")} wenye ${fmt(season.quietest.active)}.`,
+      id: "season", title: { en: "Busy and quiet months", sw: "Miezi yenye shughuli nyingi na chache" },
+      en: `Swahili Wikipedia was busiest in ${monthText(season.busiest.month)} (${fmt(season.busiest.active)} regular editors) and quietest in ${monthText(season.quietest.month)} (${fmt(season.quietest.active)}).`,
+      sw: `Wikipedia ya Kiswahili ilikuwa na shughuli nyingi zaidi mwezi ${monthText(season.busiest.month, "sw")} (wahariri wa kawaida ${fmt(season.busiest.active)}) na chache zaidi mwezi ${monthText(season.quietest.month, "sw")} (${fmt(season.quietest.active)}).`,
     });
   }
   return out;
@@ -444,14 +451,22 @@ export const DEFINITIONS = [
 
 // Events held in a month: [{ title }] — dashboard events running that month +
 // dated forms not linked to one (same rule as eventsByMonth()).
+// "NOVEMBER 2026 HEALTH EDIT-A-THON" → "November 2026 health edit-a-thon".
+export function tidyTitle(t) {
+  const s = String(t || "").replace(/_/g, " ").replace(/\s+/g, " ").trim();
+  if (!s || /[a-z]/.test(s)) return s;
+  const low = s.toLowerCase();
+  return low.charAt(0).toUpperCase() + low.slice(1);
+}
+
 export function eventsInMonth({ forms = [], events = [] } = {}, month) {
   const linked = new Set(events.flatMap(e => e.formIds || []));
   const out = [];
   for (const e of events) {
     const s = (e.start || "").slice(0, 7), en = (e.end || e.start || "").slice(0, 7);
-    if (s && s <= month && (en || s) >= month) out.push({ title: e.title || e.slug || "Event" });
+    if (s && s <= month && (en || s) >= month) out.push({ title: tidyTitle(e.title || e.slug) || "Event" });
   }
-  for (const f of forms) if ((f.date || "").slice(0, 7) === month && !linked.has(f.id)) out.push({ title: f.title || "Event" });
+  for (const f of forms) if ((f.date || "").slice(0, 7) === month && !linked.has(f.id)) out.push({ title: tidyTitle(f.title) || "Event" });
   return out;
 }
 
@@ -461,21 +476,32 @@ function change(now, before) {
 }
 function changeEn(d, label) {
   if (d === null) return "";
-  return d === 0 ? `the same as ${label}` : `${fmt(Math.abs(d))} ${d > 0 ? "more" : "fewer"} than ${label}`;
+  return d === 0 ? `the same as in ${label}` : `${fmt(Math.abs(d))} ${d > 0 ? "more" : "fewer"} than in ${label}`;
 }
 function changeSw(d, label) {
   if (d === null) return "";
-  return d === 0 ? `sawa na ${label}` : `${fmt(Math.abs(d))} ${d > 0 ? "zaidi ya" : "pungufu ya"} ${label}`;
+  return d === 0 ? `sawa na ${label}` : `${d > 0 ? "ongezeko la" : "upungufu wa"} ${fmt(Math.abs(d))} ukilinganisha na ${label}`;
 }
+// 22% → "about 1 in every 5"
+function oneIn(p, lang) {
+  if (p < 5 || p > 60) return "";
+  const n = Math.round(100 / p);
+  return lang === "sw" ? `takriban hariri 1 kati ya kila ${n}` : `about 1 in every ${n} edits`;
+}
+const listText = (items, lang) => {
+  if (items.length <= 1) return items.join("");
+  return `${items.slice(0, -1).join("; ")}${lang === "sw" ? " na " : " and "}${items[items.length - 1]}`;
+};
 
 /**
- * Insights for one month: facts for the screen + ready-to-share findings.
+ * Insights for one month: facts for the screen + ready-to-share findings in
+ * plain words (EN/SW, each with a short title).
  * trend: wiki rows covering at least month-12 … month; activity: wikiActivity();
- * people: peopleJourneys() limited to that month; report: the saved whole-wiki
- * report of that month (sw.wikipedia) or null.
+ * people: peopleJourneys() limited to that month; report / prevReport: saved
+ * whole-wiki reports (sw.wikipedia) of the month and the month before, or null.
  */
 export function monthInsights({ month, trend = [], topByMonth = new Map(), activity = new Map(), memberKeys = new Set(),
-  memberName = new Map(), people = [], eventList = [], report = null, threshold = 30 } = {}) {
+  memberName = new Map(), people = [], eventList = [], report = null, prevReport = null, threshold = 30 } = {}) {
   const row = trend.find(r => r.month === month);
   const prevMonth = shiftMonth(month, -1), yearAgo = shiftMonth(month, -12);
   const prev = trend.find(r => r.month === prevMonth);
@@ -486,8 +512,12 @@ export function monthInsights({ month, trend = [], topByMonth = new Map(), activ
   const recruit = top.filter(t => t.edits >= ACTIVE_MIN_EDITS && !memberKeys.has(userKey(t.username)));
   const news = report ? monthlyNews(report.rows || []) : null;
   const editingNow = activity.get(month)?.editing || new Set();
-  const editingPrev = activity.get(prevMonth)?.editing || new Set();
-  const cameBack = [...editingNow].filter(k => memberKeys.has(k) && !editingPrev.has(k) && activity.has(prevMonth));
+  // Came back = editing this month, not editing last month — only when BOTH
+  // months have a saved report (top lists alone miss quiet members).
+  const editingRows = (r) => new Set((r?.rows || []).filter(isEditing).map(x => userKey(x.username)));
+  const cameBack = report && prevReport
+    ? [...editingRows(report)].filter(k => !editingRows(prevReport).has(k) && (prevReport.rows || []).some(x => userKey(x.username) === k))
+    : [];
   const withUser = people.filter(p => p.username && p.attended.size);
   const editedNow = withUser.filter(p => editingNow.has(userKey(p.username)));
   const bestNames = (news?.best || []).map(r => memberName.get(userKey(r.username)) || r.name || r.username);
@@ -495,7 +525,7 @@ export function monthInsights({ month, trend = [], topByMonth = new Map(), activ
   const facts = {
     row, prev, last, sNow, sPrev, recruit, news, cameBack: cameBack.length, events: eventList,
     people: people.length, withUser: withUser.length, editedNow: editedNow.length, newPeople: people.filter(p => p.isNew).length,
-    bestNames, reportMissing: !report,
+    bestNames, reportMissing: !report, prevReportMissing: !prevReport,
   };
 
   const M = monthText(month), Msw = monthText(month, "sw");
@@ -506,53 +536,62 @@ export function monthInsights({ month, trend = [], topByMonth = new Map(), activ
     const parts = [changeEn(change(row.active, prev?.active), P), changeEn(change(row.active, last?.active), Y)].filter(Boolean);
     const partsSw = [changeSw(change(row.active, prev?.active), Psw), changeSw(change(row.active, last?.active), Ysw)].filter(Boolean);
     findings.push({
-      id: "m-wiki",
-      en: `In ${M}, Swahili Wikipedia had ${fmt(row.active)} active editors${parts.length ? ` (${parts.join("; ")})` : ""}, ${fmt(row.edits)} article edits, ${fmt(row.newPages)} new articles and ${fmt(row.newAccounts)} new accounts.`,
-      sw: `Mwezi ${Msw}, Wikipedia ya Kiswahili ilikuwa na wahariri hai ${fmt(row.active)}${partsSw.length ? ` (${partsSw.join("; ")})` : ""}, mahariri ${fmt(row.edits)} ya makala, makala mpya ${fmt(row.newPages)} na akaunti mpya ${fmt(row.newAccounts)}.`,
+      id: "m-wiki", title: { en: "Swahili Wikipedia as a whole", sw: "Wikipedia ya Kiswahili kwa ujumla" },
+      en: `In ${M}, ${fmt(row.active)} people edited Swahili Wikipedia articles regularly (5 or more edits in the month).` +
+        (parts.length ? ` That is ${parts.join(" and ")}.` : "") +
+        ` During the month, ${fmt(row.newPages)} new articles were added and ${fmt(row.newAccounts)} people opened a new account.`,
+      sw: `Mwezi ${Msw}, watu ${fmt(row.active)} walihariri makala za Wikipedia ya Kiswahili mara kwa mara (mahariri 5 au zaidi ndani ya mwezi).` +
+        (partsSw.length ? ` Hii ni ${partsSw.join(", na ")}.` : "") +
+        ` Katika mwezi huu, makala mpya ${fmt(row.newPages)} ziliongezwa na watu ${fmt(row.newAccounts)} walifungua akaunti mpya.`,
     });
   }
   if (sNow) {
-    const d = sPrev ? sNow.peoplePct - sPrev.peoplePct : null;
-    const dEn = d === null ? "" : d === 0 ? `, the same share as ${P}` : `, ${Math.abs(d)} percentage point${Math.abs(d) === 1 ? "" : "s"} ${d > 0 ? "up" : "down"} on ${P}`;
-    const dSw = d === null ? "" : d === 0 ? `, sawa na ${Psw}` : `, ${d > 0 ? "ongezeko" : "upungufu"} la asilimia ${Math.abs(d)} ukilinganisha na ${Psw}`;
+    const fromEn = !sPrev ? "" : sPrev.peoplePct === sNow.peoplePct ? `, the same as in ${P}` : `, ${sNow.peoplePct > sPrev.peoplePct ? "up" : "down"} from ${sPrev.peoplePct}% in ${P}`;
+    const fromSw = !sPrev ? "" : sPrev.peoplePct === sNow.peoplePct ? `, sawa na ${Psw}` : `, ${sNow.peoplePct > sPrev.peoplePct ? "kupanda kutoka" : "kushuka kutoka"} ${sPrev.peoplePct}% mwezi ${Psw}`;
+    const ratioEn = oneIn(sNow.editsPct, "en"), ratioSw = oneIn(sNow.editsPct, "sw");
     findings.push({
-      id: "m-share",
-      en: `${sNow.activeMembers} of the ${fmt(sNow.active)} active editors (${sNow.peoplePct}%) were Kilimanjaro community members${dEn}. They made ${sNow.editsPct}% of all article edits.`,
-      sw: `Wahariri ${sNow.activeMembers} kati ya wahariri hai ${fmt(sNow.active)} (${sNow.peoplePct}%) walikuwa wanajamii wa Kilimanjaro${dSw}. Walifanya ${sNow.editsPct}% ya mahariri yote ya makala.`,
+      id: "m-share", title: { en: "Our community's part", sw: "Mchango wa jamii yetu" },
+      en: `${sNow.activeMembers} of these ${fmt(sNow.active)} regular editors (${sNow.peoplePct}%) are members of our community${fromEn}. Our members made ${sNow.editsPct}% of all article edits${ratioEn ? `: ${ratioEn}` : ""}.`,
+      sw: `Wahariri ${sNow.activeMembers} kati ya hao ${fmt(sNow.active)} (${sNow.peoplePct}%) ni wanajamii wetu${fromSw}. Wanajamii wetu walifanya ${sNow.editsPct}% ya mahariri yote ya makala${ratioSw ? `, yaani ${ratioSw}` : ""}.`,
     });
   }
   if (eventList.length || people.length) {
-    const names = eventList.slice(0, 3).map(e => e.title).join("; ");
+    const titles = eventList.map(e => e.title);
+    const evEn = eventList.length ? `We ran ${eventList.length} event${eventList.length === 1 ? "" : "s"}: ${listText(titles, "en")}. ` : "";
+    const evSw = eventList.length ? `Tuliendesha matukio ${eventList.length}: ${listText(titles, "sw")}. ` : "";
     findings.push({
-      id: "m-events",
-      en: `We held ${eventList.length} event${eventList.length === 1 ? "" : "s"} in ${M}${names ? ` (${names}${eventList.length > 3 ? "; …" : ""})` : ""}. ${fmt(people.length)} people took part, ${fmt(facts.newPeople)} of them new to Wikipedia; ${fmt(withUser.length)} have a username and ${fmt(editedNow.length)} edited that month.`,
-      sw: `Tulifanya matukio ${eventList.length} mwezi ${Msw}${names ? ` (${names}${eventList.length > 3 ? "; …" : ""})` : ""}. Watu ${fmt(people.length)} walishiriki, kati yao ${fmt(facts.newPeople)} wapya kwenye Wikipedia; ${fmt(withUser.length)} wana jina la mtumiaji na ${fmt(editedNow.length)} walihariri mwezi huo.`,
+      id: "m-events", title: { en: "Our events", sw: "Matukio yetu" },
+      en: `${evEn}${fmt(people.length)} people took part` + (facts.newPeople ? ` and ${fmt(facts.newPeople)} of them had never edited Wikipedia before.` : ".") +
+        (withUser.length ? ` ${fmt(withUser.length)} ${withUser.length === 1 ? "participant has" : "participants have"} a Wikipedia account, and ${fmt(editedNow.length)} of them edited during the month.` : ""),
+      sw: `${evSw}Watu ${fmt(people.length)} walishiriki` + (facts.newPeople ? `, na ${fmt(facts.newPeople)} kati yao walikuwa hawajawahi kuhariri Wikipedia kabla.` : ".") +
+        (withUser.length ? ` Washiriki ${fmt(withUser.length)} wana akaunti ya Wikipedia, na ${fmt(editedNow.length)} kati yao walihariri katika mwezi huu.` : ""),
     });
   }
   if (news) {
-    const best = bestNames.length ? ` Best contributor: ${bestNames.join(" and ")} (${fmt(news.best[0].articles)} articles).` : "";
-    const bestSw = bestNames.length ? ` Mchangiaji bora: ${bestNames.join(" na ")} (makala ${fmt(news.best[0].articles)}).` : "";
+    const top1 = news.best[0];
     findings.push({
-      id: "m-members",
-      en: `${fmt(news.editing)} community members edited Swahili Wikipedia in ${M}; ${fmt(news.active)} reached the active contributor level (${threshold}+ different articles). Together they improved ${fmt(news.articles)} articles and started ${fmt(news.created)} new ones.${best}`,
-      sw: `Wanajamii ${fmt(news.editing)} walihariri Wikipedia ya Kiswahili mwezi ${Msw}; ${fmt(news.active)} walifikia kiwango cha mchangiaji hai (makala ${threshold}+ tofauti). Kwa pamoja waliboresha makala ${fmt(news.articles)} na kuanzisha makala mpya ${fmt(news.created)}.${bestSw}`,
+      id: "m-members", title: { en: "What our members did", sw: "Kazi ya wanajamii wetu" },
+      en: `${fmt(news.editing)} of our members edited Swahili Wikipedia this month. Together they worked on ${fmt(news.articles)} different articles and started ${fmt(news.created)} new ones. ` +
+        `${fmt(news.active)} member${news.active === 1 ? "" : "s"} worked on ${threshold} or more different articles, which is our "active contributor" level.` +
+        (bestNames.length ? ` Top contributor: ${listText(bestNames, "en")}, with ${fmt(top1.articles)} articles.` : ""),
+      sw: `Wanajamii wetu ${fmt(news.editing)} walihariri Wikipedia ya Kiswahili mwezi huu. Kwa pamoja walifanyia kazi makala ${fmt(news.articles)} tofauti na kuanzisha makala mpya ${fmt(news.created)}. ` +
+        `Wanajamii ${fmt(news.active)} walifanyia kazi makala ${threshold} au zaidi tofauti, ambacho ni kiwango chetu cha "mchangiaji hai".` +
+        (bestNames.length ? ` Mchangiaji bora: ${listText(bestNames, "sw")}, mwenye makala ${fmt(top1.articles)}.` : ""),
     });
   }
   if (cameBack.length) {
     findings.push({
-      id: "m-back",
-      en: `${cameBack.length} community member${cameBack.length === 1 ? "" : "s"} edited in ${M} without having edited in ${P}.`,
-      sw: `Wanajamii ${cameBack.length} walihariri mwezi ${Msw} bila kuwa wamehariri mwezi ${Psw}.`,
+      id: "m-back", title: { en: "Members coming back", sw: "Wanajamii waliorudi" },
+      en: `${cameBack.length} member${cameBack.length === 1 ? "" : "s"} who did not edit in ${P} came back and edited in ${M}.`,
+      sw: `Wanajamii ${cameBack.length} ambao hawakuhariri mwezi ${Psw} walirudi na kuhariri mwezi ${Msw}.`,
     });
   }
   if (recruit.length) {
     const names = recruit.slice(0, 3).map(t => t.username).join(", ");
     findings.push({
-      id: "m-recruit", internal: true,
-      en: recruit.length === 1
-        ? `1 active editor in ${M} isn't our member yet (for example ${names}). Consider inviting them to our events.`
-        : `${recruit.length} active editors in ${M} aren't our members yet (for example ${names}). Consider inviting them to our events.`,
-      sw: `Wahariri hai ${recruit.length} wa mwezi ${Msw} bado si wanajamii wetu (kwa mfano ${names}). Fikiria kuwaalika kwenye matukio yetu.`,
+      id: "m-recruit", internal: true, title: { en: "People to invite", sw: "Watu wa kuwaalika" },
+      en: `${recruit.length} ${recruit.length === 1 ? "person who edits" : "people who edit"} Swahili Wikipedia regularly ${recruit.length === 1 ? "is" : "are"} not yet in our community, for example ${names}. We could invite them to our events.`,
+      sw: `Watu ${recruit.length} wanaohariri Wikipedia ya Kiswahili mara kwa mara bado si wanajamii wetu, kwa mfano ${names}. Tunaweza kuwaalika kwenye matukio yetu.`,
     });
   }
   return { facts, findings };

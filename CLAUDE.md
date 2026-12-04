@@ -397,6 +397,18 @@ index — services usually skip `orderBy` and sort client-side instead.
   invite) + "at a glance" tiles. The invite finding is `internal`: marked
   "For the team" and left out of Copy all / Print. Patterns and funnel only
   show for multi-month periods.
+- **Plain language** — findings are for people who aren't data people: each
+  has a `title` and avoids jargon ("people who edited regularly (5+ edits)",
+  "about 1 in every 5 edits", "up from 11%", no r or "percentage points").
+  Pattern cards on screen keep r; findings use `text.plain`.
+  "Members coming back" needs saved reports for BOTH months (top lists alone
+  miss quiet members). ALL-CAPS event titles are tidied (`tidyTitle()`).
+- **Printed report** (`utils/insightsPrint.js`, "🖨 Print report"): A4 page
+  with org logo/name header, "At a glance" big numbers with one plain sentence
+  each (`monthHighlights()` / `periodHighlights()`), "What happened" titled
+  sections, "Words used in this report" (only the terms that appear), sources and
+  print date. EN or SW (the page's language). Team-only findings are never printed;
+  all text escaped.
 - **Definitions** (`DEFINITIONS`): one meaning per term, EN + SW. Keep them in
   line with the rules in this file when a measure changes.
 

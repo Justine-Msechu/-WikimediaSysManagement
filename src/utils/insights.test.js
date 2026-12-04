@@ -71,12 +71,12 @@ test("share, patterns and findings", () => {
   expect(patterns.find(p => p.id === "eventsAccounts").strength).toBe("flat");   // new accounts never change
   expect(patterns.find(p => p.id === "eventsKeep").strength).toBe("few");
   const findings = keyFindings({ share, patterns });
-  expect(findings[0].en).toBe("In December 2025, 1 of the 72 active editors on Swahili Wikipedia (1%) were Kilimanjaro community members, making 3% of all article edits.");
+  expect(findings[0].en).toBe("In December 2025, 1 of the 72 people who edited Swahili Wikipedia regularly (1%) were members of our community. Our members made 3% of all article edits.");
   expect(findings[0].sw).toMatch(/^Mwezi Desemba 2025/);
   expect(findings.some(f => f.id === "pattern-eventsActive")).toBe(true);
 });
 
-test("monthInsights: wiki change, share, events, members, came back, recruit", () => {
+test("monthInsights: plain-language findings for one month", () => {
   const { monthInsights } = require("./insights");
   const trend = [
     { month: "2025-11", active: 42, edits: 2000, newPages: 100, newAccounts: 90 },
@@ -85,7 +85,7 @@ test("monthInsights: wiki change, share, events, members, came back, recruit", (
   ];
   const topByMonth = new Map([
     ["2026-10", [{ username: "Amina", edits: 50 }]],
-    ["2026-11", [{ username: "Amina", edits: 300 }, { username: "Baraka", edits: 40 }, { username: "Stranger", edits: 30 }]],
+    ["2026-11", [{ username: "Amina", edits: 2000 }, { username: "Baraka", edits: 40 }, { username: "Stranger", edits: 30 }]],
   ]);
   const activity = new Map([
     ["2026-10", { editing: new Set(["amina"]), active: new Set(), articles: new Map() }],
@@ -94,19 +94,33 @@ test("monthInsights: wiki change, share, events, members, came back, recruit", (
   const report = { rows: [
     { username: "Amina", name: "Amina J", articles: 40, created: 5, active: true, editing: true },
     { username: "Baraka", name: "Baraka M", articles: 3, created: 0, active: false, editing: true },
+    { username: "Chausiku", name: "Chausiku", articles: 0, created: 0, active: false, editing: false },
+  ] };
+  const prevReport = { rows: [
+    { username: "Amina", articles: 10, editing: true },
+    { username: "Baraka", articles: 0, editing: false },
   ] };
   const people = [{ username: "Baraka", attended: new Set(["f1"]), isNew: true }, { username: "", attended: new Set(["f1"]), isNew: true }];
   const { facts, findings } = monthInsights({
-    month: "2026-11", trend, topByMonth, activity, memberKeys: new Set(["amina", "baraka"]), people,
-    eventList: [{ title: "Edit-a-thon Novemba" }], report,
+    month: "2026-11", trend, topByMonth, activity, memberKeys: new Set(["amina", "baraka", "chausiku"]), people,
+    eventList: [{ title: "Edit-a-thon Novemba" }, { title: "Citation cleanup" }], report, prevReport,
   });
   const byId = Object.fromEntries(findings.map(f => [f.id, f]));
-  expect(byId["m-wiki"].en).toContain("59 active editors (4 fewer than October 2026; 17 more than November 2025)");
-  expect(byId["m-wiki"].sw).toContain("4 pungufu ya Oktoba 2026; 17 zaidi ya Novemba 2025");
-  expect(byId["m-share"].en).toMatch(/^2 of the 59 active editors \(3%\).*1 percentage point up on October 2026/);
-  expect(byId["m-events"].en).toContain("We held 1 event in November 2026 (Edit-a-thon Novemba). 2 people took part, 2 of them new to Wikipedia; 1 have a username and 1 edited that month.");
-  expect(byId["m-members"].en).toContain("Best contributor: Amina J (40 articles)");
-  expect(byId["m-back"].en).toBe("1 community member edited in November 2026 without having edited in October 2026.");
-  expect(byId["m-recruit"].en).toContain("1 active editor in November 2026 isn't our member yet (for example Stranger)");
+  expect(byId["m-wiki"].en).toBe("In November 2026, 59 people edited Swahili Wikipedia articles regularly (5 or more edits in the month). That is 4 fewer than in October 2026 and 17 more than in November 2025. During the month, 6,088 new articles were added and 115 people opened a new account.");
+  expect(byId["m-wiki"].sw).toContain("Hii ni upungufu wa 4 ukilinganisha na Oktoba 2026, na ongezeko la 17 ukilinganisha na Novemba 2025.");
+  expect(byId["m-share"].en).toBe("2 of these 59 regular editors (3%) are members of our community, up from 2% in October 2026. Our members made 20% of all article edits: about 1 in every 5 edits.");
+  expect(byId["m-share"].title.en).toBe("Our community's part");
+  expect(byId["m-events"].en).toBe("We ran 2 events: Edit-a-thon Novemba and Citation cleanup. 2 people took part and 2 of them had never edited Wikipedia before. 1 participant has a Wikipedia account, and 1 of them edited during the month.");
+  expect(byId["m-members"].en).toContain('1 member worked on 30 or more different articles, which is our "active contributor" level. Top contributor: Amina J, with 40 articles.');
+  expect(byId["m-back"].en).toBe("1 member who did not edit in October 2026 came back and edited in November 2026.");   // Baraka; Chausiku didn't edit
+  expect(byId["m-recruit"].internal).toBe(true);
   expect(facts.recruit).toHaveLength(1);
+});
+
+test("came back needs both months' reports; ALL-CAPS event titles are tidied", () => {
+  const { monthInsights, eventsInMonth } = require("./insights");
+  const { findings } = monthInsights({ month: "2026-11", report: { rows: [{ username: "A", articles: 2, editing: true }] }, memberKeys: new Set(["a"]) });
+  expect(findings.some(f => f.id === "m-back")).toBe(false);
+  expect(eventsInMonth({ forms: [{ id: "f", date: "2026-11-05", title: "NOVEMBER 2026 HEALTH EDIT-A-THON" }] }, "2026-11"))
+    .toEqual([{ title: "November 2026 health edit-a-thon" }]);
 });

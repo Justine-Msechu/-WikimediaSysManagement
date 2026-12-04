@@ -4,7 +4,7 @@ import { listenSettings, updateSettings } from "../services/settingsService";
 import { reportAnswersFor, participantsForGrant, participantStats } from "../utils/grantScope";
 import { listenParticipants } from "../services/participantService";
 import { listenForms } from "../services/registrationService";
-import { listenMetrics, listenMetricsByGrant, DEFAULT_METRICS } from "../services/metricsService";
+import { listenMetrics, listenMetricsByGrant, DEFAULT_METRICS, metricProjects } from "../services/metricsService";
 import { listenActivities } from "../services/activityService";
 import { listenPrograms } from "../services/programService";
 import { addAudit, AUDIT_ACTIONS } from "../services/auditService";
@@ -259,7 +259,7 @@ export default function FinalReport({ profile, grantId, currentGrant, firstGrant
           <table style={{ fontSize: 12 }}>
             <thead><tr><th>Project</th><th>Target created</th><th>Result created</th><th>Target improved</th><th>Result improved</th></tr></thead>
             <tbody>
-              {(metrics.projects || []).map(p => (
+              {metricProjects(metrics).map(p => (
                 <tr key={p.name}>
                   <td><strong>{p.name}</strong></td>
                   <td style={{ color: "#888" }}>{fmt(p.tCreated)}</td><td>{fmt(p.rCreated)}</td>

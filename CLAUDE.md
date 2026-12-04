@@ -119,7 +119,7 @@ src/
                       grantScope.js, monthlyNews.js, names.js, grantSpending.js, sanitizeHtml.js,
                       participantPeople.js,
                       contributorPrint.js, certificateArt.js, budgetImport.js,
-                      timelineImport.js, wikiImport.js, spendingReport.js,
+                      timelineImport.js, wikiImport.js, wikiStats.js, spendingReport.js,
                       timelineReport.js
   pages/              One page per nav item (see below)
   data/plannedTimeline.js
@@ -141,7 +141,7 @@ also a leftover copy.
 | Group | Page (file) | Notes |
 |---|---|---|
 | Overview | Dashboard, Announcements, Deadlines | |
-| Grant & planning | Grant (admin), Programs, Timeline, Metrics, **Active contributors** | Programs have sub-programs (sessions) with their own budgets. Active contributors tabs: Report, History, Year summary, Events, Members |
+| Grant & planning | Grant (admin), Programs, Timeline, Metrics, **Active contributors** | Programs have sub-programs (sessions) with their own budgets. Active contributors tabs: Report, History, Year summary, Events, Whole wiki, Community members |
 | Activities | Activities (+ ActivityDetail), Participants, Volunteers, Reg. forms (RegistrationForms) | Public sign-up page: `PublicRegister.js` via `?form=<id>` |
 | Finance | Budget, Invoices (admin/finance), Review | Review = approve programs, sessions, budget entries |
 | Reports | Final report, Donor report, Risk register | |
@@ -307,6 +307,9 @@ index — services usually skip `orderBy` and sort client-side instead.
   organisers + project contributions only (its people sums double count);
   Outreach Dashboard → project contributions only; typing a number = "manual".
   Each result stores `source` + `sourceAt` and shows "from … · date" under it.
+  Project rows always go through `metricProjects()` (metricsService) — a doc
+  without projects, or with an empty list, shows/updates the default four rows
+  (an old apply wrote `projects: []` and the contributions table vanished).
 - **Participants → people** (`utils/participantPeople.js`, Participants page
   tab "People & returning", `components/ParticipantPeople.js`): the registry
   has one record per sign-up; records are one person when their Wikipedia
@@ -363,6 +366,19 @@ index — services usually skip `orderBy` and sort client-side instead.
   (usually just organisers) and edits on the activity's date.
 
 ### Active contributors (pages/ActiveContributors.js, utils/wikiContribs.js)
+- **Whole wiki tab** (`components/WholeWikiStats.js`, `utils/wikiStats.js`):
+  official monthly figures for the whole project, so everyone and not only
+  members, from Wikimedia Statistics (AQS `wikimedia.org/api/rest_v1/metrics`:
+  editors/aggregate by activity level, edits, new pages, new accounts,
+  top-by-edits). Registered editors only, content pages. Plain GETs only,
+  because a custom header triggers a CORS preflight that the API rejects.
+  Wikimedia's "active editor" (5+ edits) is shown separately from our own
+  active contributor. The top 100 editors are marked Member / Not a member
+  (`compareWithMembers()`, ignoring capitals), with "+ Add to members" (audited,
+  source "whole wiki"). The "Our members" line shows members among the
+  active editors and their share of edits. The trend covers the grant's months
+  (else the last 12). Nothing is saved because Wikimedia keeps every month. A month
+  appears a few days after it ends (404 until then).
 - A community member (`communityMembers`) is **active** in a month if they
   edited ≥ threshold **different** pages on the chosen project in that UTC
   month. Repeat edits to one page count once.

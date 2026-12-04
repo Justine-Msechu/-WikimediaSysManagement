@@ -21,6 +21,12 @@ export const DEFAULT_METRICS = {
   indicators: [],
 };
 
+// The project rows to show / update. A metrics doc saved without projects, or
+// with an empty list (an old apply bug), falls back to the default four rows.
+export function metricProjects(m) {
+  return Array.isArray(m?.projects) && m.projects.length ? m.projects : DEFAULT_METRICS.projects;
+}
+
 export async function getMetrics() {
   const m = await getDocument("metrics", METRICS_ID);
   return m || DEFAULT_METRICS;

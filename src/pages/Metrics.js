@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { listenMetrics, listenMetricsByGrant, updateMetrics, updateMetricsByGrant, DEFAULT_METRICS } from "../services/metricsService";
+import { listenMetrics, listenMetricsByGrant, updateMetrics, updateMetricsByGrant, DEFAULT_METRICS, metricProjects } from "../services/metricsService";
 import { addAudit, AUDIT_ACTIONS } from "../services/auditService";
 import { listenParticipants } from "../services/participantService";
 import { listenSettings } from "../services/settingsService";
@@ -26,7 +26,6 @@ const METRIC_ROWS = [
   { key: "activeContributors", label: "Active contributors (monthly)" },
 ];
 
-const PROJECT_FIELDS = ["Wikipedia", "Wikimedia Commons", "Wikidata", "Wiktionary", "Wikisource"];
 
 const SOURCE_LABEL = {
   registry:  "Participants list",
@@ -103,14 +102,14 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
   };
 
   const setProject = (name, field, val) => {
-    const projects = (metrics.projects || PROJECT_FIELDS.map(p => ({ name: p, tCreated: 0, tImproved: 0, rCreated: 0, rImproved: 0 })))
+    const projects = metricProjects(metrics)
       .map(p => p.name === name ? { ...p, [field]: Number(val) || 0, ...(field.startsWith("r") ? stamp("manual") : {}) } : p);
-    const before = (metrics.projects || []).find(p => p.name === name);
+    const before = metricProjects(metrics).find(p => p.name === name);
     if (before && (Number(before[field]) || 0) === (Number(val) || 0)) return;
     save({ projects });
   };
 
-  const projects = metrics.projects || PROJECT_FIELDS.map(p => ({ name: p, tCreated: 0, tImproved: 0, rCreated: 0, rImproved: 0 }));
+  const projects = metricProjects(metrics);
 
   // Scope to current grant
   const grantActivities  = grantId ? activities.filter(a => a.grantId === grantId) : activities;
@@ -147,7 +146,7 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
 
   const applyActivityRollup = async () => {
     if (!activityRollup) return;
-    const updatedProjects = (metrics.projects || []).map(p => {
+    const updatedProjects = metricProjects(metrics).map(p => {
       const name = p.name.toLowerCase();
       if (name.includes("wikipedia") && name.includes("swahili"))
         return { ...p, rCreated: activityRollup.createdSwahili, rImproved: activityRollup.improvedSwahili, ...stamp("rollup") };
@@ -322,7 +321,7 @@ export default function Metrics({ profile, grantId, currentGrant, firstGrantId =
     // OD gives campaign totals — apply articles to Swahili Wikipedia (primary project),
     // Commons uploads to Wikimedia Commons. English Wikipedia must be entered manually.
     let appliedWikipedia = false;
-    const updatedProjects = (metrics.projects || []).map(p => {
+    const updatedProjects = metricProjects(metrics).map(p => {
       const name = p.name.toLowerCase();
       if (!appliedWikipedia && name.includes("wikipedia") && name.includes("swahili")) {
         appliedWikipedia = true;

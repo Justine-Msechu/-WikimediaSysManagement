@@ -28,6 +28,7 @@ import PublicRegister    from "./pages/PublicRegister";
 import Review        from "./pages/Review";
 import RiskRegister  from "./pages/RiskRegister";
 import DonorDashboard from "./pages/DonorDashboard";
+import Insights from "./pages/Insights";
 import FinalReport   from "./pages/FinalReport";
 import AuditLog      from "./pages/AuditLog";
 import Users         from "./pages/Users";
@@ -58,6 +59,7 @@ const NAV_ITEMS = {
   invoices:     { label: "Invoices",     icon: "▤", roles: ["admin", "finance_officer"] },
   review:       { label: "Review",       icon: "✓", roles: null },
   report:       { label: "Final report", icon: "▤", roles: null },
+  insights:     { label: "Insights",     icon: "◈", roles: null },
   donor:        { label: "Donor report", icon: "◌", roles: ["admin", "finance_officer"] },
   risks:        { label: "Risk register",icon: "◬", roles: ["admin", "coordinator", "finance_officer"] },
   audit:        { label: "Audit log",    icon: "☰", roles: ["admin"] },
@@ -73,7 +75,7 @@ const NAV_GROUPS = [
   { label: "Grant & planning", ids: ["grant", "programs", "timeline", "metrics", "contributors"] },
   { label: "Activities",       ids: ["activities", "participants", "volunteers", "register"] },
   { label: "Finance",          ids: ["budget", "invoices", "review"] },
-  { label: "Reports",          ids: ["report", "donor", "risks"] },
+  { label: "Reports",          ids: ["report", "insights", "donor", "risks"] },
   { label: "Admin",            ids: ["audit", "users", "settings"] },
   { label: "Help",             ids: ["help"] },
 ];
@@ -228,7 +230,7 @@ function AppShell() {
     }
 
     // Guard: data pages require a grant to be selected
-    const DATA_PAGES = ["dashboard","programs","activities","timeline","budget","invoices","review","metrics","participants","risks","donor","report","volunteers","register","contributors"];
+    const DATA_PAGES = ["dashboard","programs","activities","timeline","budget","invoices","review","metrics","participants","risks","donor","report","volunteers","register","contributors","insights"];
     if (!currentGrant && DATA_PAGES.includes(page)) {
       return (
         <div style={{ display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", height:"60vh", gap:16, textAlign:"center", padding:24 }}>
@@ -257,6 +259,7 @@ function AppShell() {
       case "participants": return <Participants key={currentGrantId} profile={profile} grantId={currentGrantId} firstGrantId={oldestGrantId(grants)} />;
       case "risks":        return <RiskRegister key={currentGrantId} profile={profile} grantId={currentGrantId} />;
       case "donor":        return <DonorDashboard key={currentGrantId} profile={profile} grantId={currentGrantId} currentGrant={currentGrant} firstGrantId={oldestGrantId(grants)} />;
+      case "insights":     return <Insights key={currentGrantId} profile={profile} grantId={currentGrantId} currentGrant={currentGrant} firstGrantId={oldestGrantId(grants)} />;
       case "report":       return <FinalReport  key={currentGrantId} profile={profile} grantId={currentGrantId} currentGrant={currentGrant} firstGrantId={oldestGrantId(grants)} />;
       case "audit":        return role === "admin" ? <AuditLog profile={profile} /> : <Dashboard key={currentGrantId} firstGrantId={oldestGrantId(grants)} profile={profile} goPage={goPage} grantId={currentGrantId} grants={grants} />;
       case "users":        return role === "admin" ? <Users    profile={profile} /> : <Dashboard key={currentGrantId} firstGrantId={oldestGrantId(grants)} profile={profile} goPage={goPage} grantId={currentGrantId} grants={grants} />;

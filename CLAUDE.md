@@ -119,7 +119,7 @@ src/
                       grantScope.js, monthlyNews.js, names.js, grantSpending.js, sanitizeHtml.js,
                       participantPeople.js,
                       contributorPrint.js, certificateArt.js, budgetImport.js,
-                      timelineImport.js, wikiImport.js, wikiStats.js, spendingReport.js,
+                      timelineImport.js, wikiImport.js, wikiStats.js, insights.js, spendingReport.js,
                       timelineReport.js
   pages/              One page per nav item (see below)
   data/plannedTimeline.js
@@ -144,7 +144,7 @@ also a leftover copy.
 | Grant & planning | Grant (admin), Programs, Timeline, Metrics, **Active contributors** | Programs have sub-programs (sessions) with their own budgets. Active contributors tabs: Report, History, Year summary, Events, Whole wiki, Community members |
 | Activities | Activities (+ ActivityDetail), Participants, Volunteers, Reg. forms (RegistrationForms) | Public sign-up page: `PublicRegister.js` via `?form=<id>` |
 | Finance | Budget, Invoices (admin/finance), Review | Review = approve programs, sessions, budget entries |
-| Reports | Final report, Donor report, Risk register | |
+| Reports | Final report, Insights, Donor report, Risk register | Insights = findings, patterns, definitions |
 | Admin | Audit log, Users, Settings | |
 | Volunteer portal | My tasks (+ TaskComments) | Volunteers only see this group + Help |
 
@@ -364,6 +364,33 @@ index — services usually skip `orderBy` and sort client-side instead.
   to the end; `running` warns while the event is still on. Only when no course
   matches does it fall back to the names linked in the event page's text
   (usually just organisers) and edits on the activity's date.
+
+### Insights (pages/Insights.js, utils/insights.js)
+- Reports group, all staff, needs a grant. Read-only (nothing saved, no rules).
+  Period: this grant (months up to the last finished one) / last 12 / last 24
+  months. English / Kiswahili for findings, definitions and pattern sentences.
+- **Key findings** (`keyFindings()`): ready-to-copy sentences (copy, copy all,
+  print/PDF): our share in the latest month and on average, the funnel, every
+  strong/some pattern, women vs men still editing (5+ in each group), busiest
+  and quietest month.
+- **Our share** (`shareByMonth()`): our community members (all members)
+  among the wiki's active editors and their part of article edits, from
+  Wikimedia's top 100 per month (utils/wikiStats.js).
+- **From event to editor** (`peopleJourneys()` + `growthFunnel()`): one person
+  per `personKey()`. Participants (the grant's, or all participants in the period) plus
+  dashboard event participants; first month = the form's `date`, else when added;
+  absent = a registration marked absent. Editing per month (`wikiActivity()`) =
+  saved whole-wiki sw.wikipedia reports (members) ∪ top editors lists (anyone).
+  "Still editing" = edited ≥ `STILL_AFTER` (3) months after the first event,
+  only for people whose 3 months have passed.
+- **Patterns** (`findPatterns()`): Pearson r. |r| ≥ 0.5 strong, ≥ 0.3 some.
+  Fewer than `MIN_MONTHS` (10) / `MIN_PEOPLE` (20) → "too few to be sure"; a
+  figure that never changes → "can't tell yet". Unusual months (modified z >
+  3.5) are shown in orange and can be left out. Wording says "linked", never "caused".
+  Events per month (`eventsByMonth()`) = dashboard events running + dated forms
+  not linked to one.
+- **Definitions** (`DEFINITIONS`): one meaning per term, EN + SW. Keep them in
+  line with the rules in this file when a measure changes.
 
 ### Active contributors (pages/ActiveContributors.js, utils/wikiContribs.js)
 - **Whole wiki tab** (`components/WholeWikiStats.js`, `utils/wikiStats.js`):
